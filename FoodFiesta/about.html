@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>About — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Home</a><span>/</span>About</div>
+      <h1>About FoodFiesta</h1>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:32px;">
+    <div class="container grid grid-2" style="align-items:center;">
+      <div>
+        <span class="eyebrow">Our story</span>
+        <h2>Started because delivery estimates kept lying to us</h2>
+        <p>FoodFiesta began in 2021 with a simple complaint: delivery apps promised 20 minutes and delivered in 60. We built a platform where restaurants only list what they can actually cook fast, and where the tracking screen means something.</p>
+        <p>Today we work with 850+ kitchens across 12 cities, from neighborhood momo stalls to fine-dining favorites, all held to the same standard: real menus, honest timing, and food that shows up the way it looked in the photo.</p>
+      </div>
+      <div class="hero-visual" style="animation:none;">🍽️</div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head"><div><span class="eyebrow">What drives us</span><h2>Our mission</h2></div></div>
+      <div class="grid grid-3">
+        <div class="card reveal" style="padding:26px;"><div style="font-size:28px;">🎯</div><h4 style="margin-top:12px;">Accuracy first</h4><p>Every ETA is modeled on real kitchen and rider data, not marketing copy.</p></div>
+        <div class="card reveal" style="padding:26px;"><div style="font-size:28px;">🤝</div><h4 style="margin-top:12px;">Fair to restaurants</h4><p>Lower commission rates so small kitchens can actually stay profitable.</p></div>
+        <div class="card reveal" style="padding:26px;"><div style="font-size:28px;">🌱</div><h4 style="margin-top:12px;">Less waste</h4><p>Smart batching of nearby orders cuts down on unnecessary trips.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="grid grid-4" id="stats-grid"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head"><div><span class="eyebrow">The people behind it</span><h2>Our team</h2></div></div>
+      <div class="grid grid-4" id="team-grid"></div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("about.html");
+  initShellBehaviors();
+
+  document.getElementById("stats-grid").innerHTML = STATS.map(s => `
+    <div class="card reveal text-center" style="padding:28px;">
+      <h2 style="font-size:32px; color:var(--primary); margin-bottom:4px;">${s.value >= 1000000 ? (s.value/1000000).toFixed(1)+"M+" : s.value.toLocaleString()}${s.suffix||''}</h2>
+      <p class="small" style="margin:0;">${s.label}</p>
+    </div>`).join("");
+
+  const team = [
+    { name: "Ishwor Bista", role: "Founder & CEO", emoji: "🧑🏽‍💼" },
+    { name: "Meera Adhikari", role: "Head of Restaurant Partnerships", emoji: "👩🏽‍💼" },
+    { name: "Sujan Karki", role: "Head of Logistics", emoji: "🧑🏽‍🔧" },
+    { name: "Prabin Shrestha", role: "Product Lead", emoji: "🧑🏽‍💻" },
+  ];
+  document.getElementById("team-grid").innerHTML = team.map(t => `
+    <div class="card reveal text-center" style="padding:24px;">
+      <div style="font-size:44px;">${t.emoji}</div>
+      <h4 style="margin-top:10px; font-size:15px;">${t.name}</h4>
+      <p class="small" style="margin:0;">${t.role}</p>
+    </div>`).join("");
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Your cart — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Home</a><span>/</span>Cart</div>
+      <h1>Your cart</h1>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:32px;">
+    <div class="container">
+      <div class="grid" style="grid-template-columns:1.7fr 1fr; align-items:flex-start; gap:32px;" id="cart-layout">
+        <div id="cart-items-col"></div>
+        <div class="card" style="padding:24px; position:sticky; top:100px;">
+          <h4>Order summary</h4>
+          <div class="field">
+            <label>Coupon code</label>
+            <div class="flex gap-8">
+              <input type="text" class="input" id="coupon-input" placeholder="e.g. FIESTA20" style="flex:1;" />
+              <button class="btn btn-outline" id="apply-coupon">Apply</button>
+            </div>
+            <span class="small muted" id="coupon-msg"></span>
+          </div>
+          <div id="summary-lines"></div>
+          <a href="checkout.html" class="btn btn-primary btn-block" id="checkout-link" style="margin-top:14px;">Proceed to checkout</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("restaurants.html");
+  initShellBehaviors();
+
+  function renderCartPage() {
+    const cart = Store.getCart();
+    const col = document.getElementById("cart-items-col");
+
+    if (!cart.length) {
+      col.innerHTML = `<div class="card empty-state"><div class="ic">🛒</div><h3>Your cart is empty</h3><p>Add something delicious to get started.</p><a href="restaurants.html" class="btn btn-primary">Browse restaurants</a></div>`;
+    } else {
+      col.innerHTML = `<div class="card" style="padding:8px 24px;">${cart.map(line => {
+        const f = FOODS.find(x => x.id === line.foodId);
+        if (!f) return "";
+        const r = RESTAURANTS.find(rr => rr.id === f.restaurantId);
+        return `
+        <div class="cart-line" data-food="${f.id}" style="align-items:center;">
+          <div class="thumb" style="width:76px; height:76px; font-size:34px; background:${r.gradient};">${f.emoji}</div>
+          <div style="flex:1;">
+            <div class="flex justify-between items-center">
+              <div><b>${f.name}</b><div class="small muted">${r.name}</div></div>
+              <b>${fmtPrice(f.price * line.qty)}</b>
+            </div>
+            <div class="flex justify-between items-center" style="margin-top:10px;">
+              <div class="qty-ctrl"><button data-action="dec">−</button><span>${line.qty}</span><button data-action="inc">+</button></div>
+              <span class="remove-line" data-action="remove">Remove</span>
+            </div>
+          </div>
+        </div>`;
+      }).join("")}</div>`;
+
+      col.querySelectorAll(".cart-line").forEach(lineEl => {
+        const foodId = lineEl.dataset.food;
+        lineEl.querySelector('[data-action="inc"]').addEventListener("click", () => { const l = Store.getCart().find(x=>x.foodId===foodId); Store.updateQty(foodId, l.qty+1); renderCartPage(); });
+        lineEl.querySelector('[data-action="dec"]').addEventListener("click", () => { const l = Store.getCart().find(x=>x.foodId===foodId); Store.updateQty(foodId, l.qty-1); renderCartPage(); });
+        lineEl.querySelector('[data-action="remove"]').addEventListener("click", () => { Store.removeFromCart(foodId); toast("Removed from cart"); renderCartPage(); });
+      });
+    }
+
+    const subtotal = Store.cartSubtotal();
+    const coupon = Store.getAppliedCoupon();
+    let discount = 0;
+    if (coupon && subtotal >= coupon.minOrder) {
+      if (coupon.type === "flat") discount = coupon.value;
+      if (coupon.type === "percent") discount = Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity);
+    }
+    let delivery = subtotal > 0 ? (subtotal > 800 ? 0 : 60) : 0;
+    if (coupon && coupon.type === "shipping" && subtotal >= coupon.minOrder) delivery = 0;
+    const tax = Math.round(subtotal * 0.05);
+    const total = Math.max(subtotal - discount, 0) + delivery + tax;
+
+    document.getElementById("summary-lines").innerHTML = `
+      <div class="row-between"><span>Subtotal</span><b>${fmtPrice(subtotal)}</b></div>
+      ${discount > 0 ? `<div class="row-between" style="color:var(--success);"><span>Coupon discount</span><b>-${fmtPrice(discount)}</b></div>` : ""}
+      <div class="row-between"><span>Delivery</span><b>${delivery === 0 ? "Free" : fmtPrice(delivery)}</b></div>
+      <div class="row-between"><span>Tax (5%)</span><b>${fmtPrice(tax)}</b></div>
+      <div class="row-between" style="font-size:17px; border-top:1px solid var(--border); padding-top:12px; margin-top:6px;"><span>Total</span><b style="color:var(--primary);">${fmtPrice(total)}</b></div>
+    `;
+    document.getElementById("checkout-link").classList.toggle("btn-block", true);
+    if (!cart.length) document.getElementById("checkout-link").setAttribute("style","pointer-events:none; opacity:.5; margin-top:14px;");
+    else document.getElementById("checkout-link").setAttribute("style","margin-top:14px;");
+  }
+
+  document.getElementById("apply-coupon").addEventListener("click", () => {
+    const code = document.getElementById("coupon-input").value.trim().toUpperCase();
+    const coupon = COUPONS.find(c => c.code === code);
+    const msg = document.getElementById("coupon-msg");
+    const subtotal = Store.cartSubtotal();
+    if (!coupon) { msg.textContent = "That code doesn't exist. Try FIESTA20."; msg.style.color = "var(--error)"; return; }
+    if (subtotal < coupon.minOrder) { msg.textContent = `Add ${fmtPrice(coupon.minOrder - subtotal)} more to use this code.`; msg.style.color = "var(--error)"; return; }
+    Store.setAppliedCoupon(coupon);
+    msg.textContent = `Applied: ${coupon.label}`;
+    msg.style.color = "var(--success)";
+    toast("Coupon applied!", "success");
+    renderCartPage();
+  });
+
+  renderCartPage();
+</script>
+</body>
+</html>

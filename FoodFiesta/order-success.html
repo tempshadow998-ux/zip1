@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Order confirmed — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="section text-center" style="padding-top:80px;">
+    <div class="container" style="max-width:520px;">
+      <div class="check-wrap">
+        <svg class="checkmark" viewBox="0 0 52 52">
+          <circle cx="26" cy="26" r="24" />
+          <path d="M14 27l7 7 16-16" />
+        </svg>
+      </div>
+      <h1>Order confirmed!</h1>
+      <p>Thanks for ordering with FoodFiesta. Your kitchen has already started cooking.</p>
+
+      <div class="card" style="padding:24px; text-align:left; margin:28px 0;">
+        <div class="row-between"><span>Order number</span><b id="order-number">—</b></div>
+        <div class="row-between"><span>Estimated delivery</span><b id="eta">—</b></div>
+        <div class="row-between"><span>Total paid</span><b id="order-total">—</b></div>
+        <div id="order-items" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;"></div>
+      </div>
+
+      <div class="hero-actions" style="justify-content:center;">
+        <a href="track-order.html" class="btn btn-primary">Track order</a>
+        <a href="restaurants.html" class="btn btn-outline">Continue shopping</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("restaurants.html");
+  initShellBehaviors();
+
+  const order = Store.get("ff_last_order", null);
+  if (order) {
+    document.getElementById("order-number").textContent = order.orderNumber;
+    document.getElementById("order-total").textContent = fmtPrice(order.total);
+    const eta = new Date(order.placedAt + 32 * 60000);
+    document.getElementById("eta").textContent = eta.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " (≈32 min)";
+    document.getElementById("order-items").innerHTML = order.items.map(i => `<div class="row-between"><span>${i.qty}× ${i.name}</span></div>`).join("");
+  } else {
+    document.getElementById("order-number").textContent = "FF482913";
+    document.getElementById("order-total").textContent = fmtPrice(0);
+    document.getElementById("eta").textContent = "—";
+  }
+</script>
+</body>
+</html>

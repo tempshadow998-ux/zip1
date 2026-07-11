@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FoodFiesta — Order food from restaurants you actually trust</title>
+<meta name="description" content="Browse restaurants, compare menus, and track your order in real time — all in one place." />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+
+<div id="navbar-root"></div>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <span class="eyebrow">Delivering across 12 cities</span>
+        <h1>Food from kitchens<br>you'd actually <span class="accent">choose yourself.</span></h1>
+        <p class="lead">FoodFiesta connects you to 850+ partner restaurants with honest delivery estimates, real menus, and live order tracking — no surprises at checkout.</p>
+        <div class="hero-actions">
+          <a href="restaurants.html" class="btn btn-primary">Browse restaurants</a>
+          <a href="offers.html" class="btn btn-outline">See today's offers</a>
+        </div>
+        <div class="hero-stats" id="hero-stats"></div>
+      </div>
+      <div class="hero-visual">
+        🍜
+        <div class="chip c1">⏱ <span>Avg 27 min delivery</span></div>
+        <div class="chip c2">⭐ <span>4.6 average rating</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCH -->
+  <section class="container" style="margin-top:8px;">
+    <form class="search-bar" id="home-search-form" role="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="home-search-input" placeholder="Search 'momo', 'pizza', 'Bella Italia'…" />
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </section>
+
+  <!-- CATEGORIES -->
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">Cravings, sorted</span><h2>Order by cuisine</h2></div>
+      </div>
+      <div class="grid grid-4" id="category-grid"></div>
+    </div>
+  </section>
+
+  <!-- POPULAR FOODS -->
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">Ordered the most this week</span><h2>Popular foods near you</h2></div>
+        <a href="search.html" class="btn btn-outline btn-sm">View all</a>
+      </div>
+      <div class="grid grid-4" id="popular-foods-grid"></div>
+    </div>
+  </section>
+
+  <!-- FEATURED RESTAURANTS -->
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">Top rated this month</span><h2>Featured restaurants</h2></div>
+        <a href="restaurants.html" class="btn btn-outline btn-sm">View all</a>
+      </div>
+      <div class="grid grid-4" id="featured-restaurants-grid"></div>
+    </div>
+  </section>
+
+  <!-- TODAY'S DEALS -->
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">Ends tonight</span><h2>Today's deals</h2></div>
+        <a href="offers.html" class="btn btn-outline btn-sm">All offers</a>
+      </div>
+      <div class="grid grid-4" id="deals-grid"></div>
+    </div>
+  </section>
+
+  <!-- WHY CHOOSE US -->
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head"><div><span class="eyebrow">Why FoodFiesta</span><h2>Built around the wait, not just the order</h2></div></div>
+      <div class="grid grid-4">
+        <div class="card reveal" style="padding:26px;"><div style="font-size:30px;">⏱</div><h4 style="margin-top:12px;">Live tracking</h4><p>Watch your order move from kitchen to your door, no guesswork.</p></div>
+        <div class="card reveal" style="padding:26px;"><div style="font-size:30px;">💳</div><h4 style="margin-top:12px;">Transparent pricing</h4><p>Delivery fees and taxes shown upfront — nothing added at the last step.</p></div>
+        <div class="card reveal" style="padding:26px;"><div style="font-size:30px;">🍽️</div><h4 style="margin-top:12px;">Vetted kitchens</h4><p>Every partner restaurant is reviewed for hygiene and consistency.</p></div>
+        <div class="card reveal" style="padding:26px;"><div style="font-size:30px;">🎁</div><h4 style="margin-top:12px;">Real rewards</h4><p>Coupons that actually apply — no fine print tricks.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS -->
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head"><div><span class="eyebrow">From our customers</span><h2>What people are saying</h2></div></div>
+      <div class="carousel" style="max-width:720px; margin:0 auto;">
+        <div class="carousel-track" id="testimonial-track"></div>
+        <div class="carousel-dots"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD APP -->
+  <section class="section">
+    <div class="container">
+      <div class="card reveal" style="background:linear-gradient(120deg,#1F2937,#3a3123); color:#fff; padding:48px; display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; border:none;">
+        <div style="max-width:420px;">
+          <h2 style="color:#fff;">Order faster from your phone</h2>
+          <p style="color:#d1d5db;">Get the FoodFiesta app for order tracking notifications and app-only offers.</p>
+          <div class="hero-actions">
+            <a href="#" class="btn btn-secondary">App Store</a>
+            <a href="#" class="btn btn-outline" style="border-color:#4b5563; color:#fff;">Google Play</a>
+          </div>
+        </div>
+        <div style="font-size:90px;">📱</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NEWSLETTER -->
+  <section class="section" style="padding-top:0;">
+    <div class="container text-center">
+      <span class="eyebrow">Stay in the loop</span>
+      <h2>New restaurants, new deals, every week</h2>
+      <form id="home-newsletter" style="max-width:420px; margin:20px auto 0; display:flex; gap:8px;">
+        <input type="email" class="input" placeholder="you@email.com" style="flex:1;" required />
+        <button class="btn btn-primary" type="submit">Subscribe</button>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("index.html");
+  initShellBehaviors();
+  initFavoriteButtons();
+  initAddToCartButtons();
+
+  // Hero stats
+  document.getElementById("hero-stats").innerHTML = STATS.map(s => `
+    <div><b>${s.value >= 1000000 ? (s.value/1000000).toFixed(1)+"M" : s.value.toLocaleString()}${s.suffix||''}</b><span>${s.label}</span></div>
+  `).join("");
+
+  // Categories
+  const cuisines = [...new Set(RESTAURANTS.map(r => r.cuisine))];
+  const cuisineEmoji = { Italian:"🍝", American:"🍔", Nepalese:"🥟", Japanese:"🍣", Indian:"🍛", Healthy:"🥗", Pizza:"🍕", BBQ:"🍖" };
+  document.getElementById("category-grid").innerHTML = cuisines.map(c => `
+    <a href="restaurants.html?cuisine=${encodeURIComponent(c)}" class="cat-pill reveal">
+      <span class="ic">${cuisineEmoji[c]||"🍴"}</span><span>${c}</span>
+    </a>`).join("");
+
+  // Popular foods
+  document.getElementById("popular-foods-grid").innerHTML = FOODS.filter(f => f.popular).slice(0,4).map(foodCardHTML).join("");
+
+  // Featured restaurants (top rated)
+  const featured = [...RESTAURANTS].sort((a,b) => b.rating - a.rating).slice(0,4);
+  document.getElementById("featured-restaurants-grid").innerHTML = featured.map(restaurantCardHTML).join("");
+
+  // Deals
+  document.getElementById("deals-grid").innerHTML = RESTAURANTS.slice(4,8).map(restaurantCardHTML).join("");
+
+  // Testimonials carousel
+  document.getElementById("testimonial-track").innerHTML = TESTIMONIALS.map(t => `
+    <div class="card" style="padding:32px; text-align:center; border:none;">
+      <div style="font-size:40px;">${t.avatarEmoji}</div>
+      <p style="font-size:16px; font-style:italic; margin:14px 0;">"${t.quote}"</p>
+      <b>${t.name}</b><div class="small muted">${t.role}</div>
+    </div>`).join("");
+  initCarousel(document.querySelector(".carousel"));
+
+  // Home search -> redirect to search.html
+  document.getElementById("home-search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = document.getElementById("home-search-input").value.trim();
+    window.location.href = "search.html" + (q ? "?q=" + encodeURIComponent(q) : "");
+  });
+
+  // Newsletter
+  document.getElementById("home-newsletter").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = e.target.querySelector("input");
+    if (validateEmail(input.value)) { toast("Subscribed! Welcome to FoodFiesta.", "success"); input.value = ""; }
+    else toast("Enter a valid email address", "error");
+  });
+</script>
+</body>
+</html>

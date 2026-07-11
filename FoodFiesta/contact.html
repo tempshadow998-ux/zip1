@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Contact — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Home</a><span>/</span>Contact</div>
+      <h1>Get in touch</h1>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:32px;">
+    <div class="container grid grid-2" style="align-items:flex-start; gap:40px;">
+      <div class="card" style="padding:28px;">
+        <h4>Send us a message</h4>
+        <form id="contact-form" novalidate>
+          <div class="field">
+            <label>Name</label>
+            <input class="input" name="name" placeholder="Your name" />
+            <span class="field-error">Please enter your name.</span>
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input class="input" name="email" placeholder="you@email.com" />
+            <span class="field-error">Enter a valid email address.</span>
+          </div>
+          <div class="field">
+            <label>Subject</label>
+            <select class="input" name="subject">
+              <option>Order issue</option>
+              <option>Restaurant partnership</option>
+              <option>General feedback</option>
+              <option>Something else</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Message</label>
+            <textarea class="input" name="message" rows="5" placeholder="How can we help?"></textarea>
+            <span class="field-error">Message should be at least 10 characters.</span>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Send message</button>
+        </form>
+      </div>
+
+      <div>
+        <div class="card" style="padding:24px; margin-bottom:20px; overflow:hidden;">
+          <iframe title="map" width="100%" height="220" style="border:0;" loading="lazy"
+            src="https://www.google.com/maps?q=Kathmandu+Nepal&output=embed"></iframe>
+        </div>
+        <div class="card" style="padding:24px; margin-bottom:20px;">
+          <h4>Reach us directly</h4>
+          <p>📞 +977-1-4XXXXXX</p>
+          <p>✉️ hello@foodfiesta.example</p>
+          <p>📍 Kamaladi, Kathmandu, Nepal</p>
+        </div>
+        <div class="section-head" style="margin-bottom:12px;"><div><h4 style="margin:0;">Frequently asked</h4></div></div>
+        <div id="faq-accordion"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("contact.html");
+  initShellBehaviors();
+
+  const faqs = [
+    { q: "How do I track my order?", a: "Once your order is confirmed, go to Track Order from the navbar or your confirmation page to see live status updates." },
+    { q: "What if my food arrives cold or wrong?", a: "Contact us within 30 minutes of delivery using the form on this page and we'll arrange a refund or redelivery." },
+    { q: "Can I schedule an order for later?", a: "Scheduled ordering is on our roadmap — for now, orders are prepared and delivered immediately." },
+    { q: "How do I become a partner restaurant?", a: "Select 'Restaurant partnership' in the subject field above and our partnerships team will reach out within 2 business days." },
+  ];
+  document.getElementById("faq-accordion").innerHTML = faqs.map((f,i) => `
+    <div class="accordion-item ${i===0?"open":""}">
+      <div class="accordion-head">${f.q}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="accordion-body" style="${i===0?"max-height:200px;":""}"><p>${f.a}</p></div>
+    </div>`).join("");
+  initAccordion(document.getElementById("faq-accordion"));
+
+  const form = document.getElementById("contact-form");
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    let valid = true;
+    const name = form.querySelector('[name="name"]');
+    const email = form.querySelector('[name="email"]');
+    const message = form.querySelector('[name="message"]');
+
+    name.closest(".field").classList.toggle("has-error", name.value.trim().length < 2);
+    if (name.value.trim().length < 2) valid = false;
+    email.closest(".field").classList.toggle("has-error", !validateEmail(email.value));
+    if (!validateEmail(email.value)) valid = false;
+    message.closest(".field").classList.toggle("has-error", message.value.trim().length < 10);
+    if (message.value.trim().length < 10) valid = false;
+
+    if (!valid) { toast("Please fix the highlighted fields", "error"); return; }
+    toast("Message sent — we'll reply within 2 business days.", "success");
+    form.reset();
+  });
+</script>
+</body>
+</html>

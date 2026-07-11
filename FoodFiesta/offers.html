@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Offers — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Home</a><span>/</span>Offers</div>
+      <h1>Offers &amp; coupons</h1>
+      <p class="muted">Copy a code at checkout — no fine print surprises.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:32px;">
+    <div class="container">
+      <div class="section-head"><div><span class="eyebrow">Use at checkout</span><h2 style="font-size:22px;">Active coupons</h2></div></div>
+      <div class="grid grid-4" id="coupon-grid"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head"><div><span class="eyebrow">Restaurant-specific</span><h2 style="font-size:22px;">Featured deals</h2></div></div>
+      <div class="grid grid-4" id="deals-grid"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0;">
+    <div class="container">
+      <div class="card reveal" style="background:linear-gradient(120deg,#E85D04,#FFB703); color:#fff; padding:40px; text-align:center; border:none;">
+        <h2 style="color:#fff;">Seasonal special: Monsoon Momo Fest</h2>
+        <p style="color:#fffbe8;">Rs. 100 off every momo order above Rs. 500, all month long.</p>
+        <a href="restaurants.html?cuisine=Nepalese" class="btn" style="background:#fff; color:var(--primary); font-weight:700;">Order momo now</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("offers.html");
+  initShellBehaviors();
+  initFavoriteButtons();
+
+  document.getElementById("coupon-grid").innerHTML = COUPONS.map(c => `
+    <div class="card reveal" style="padding:22px; border-style:dashed; border-width:2px;">
+      <div style="font-size:26px;">🎟️</div>
+      <h4 style="margin-top:10px; font-size:16px;">${c.label}</h4>
+      <p class="small">Min. order ${fmtPrice(c.minOrder)}</p>
+      <div class="flex items-center gap-8">
+        <code style="background:rgba(232,93,4,.1); color:var(--primary); padding:8px 12px; border-radius:8px; font-weight:700; flex:1;">${c.code}</code>
+        <button class="btn btn-outline btn-sm copy-btn" data-code="${c.code}">Copy</button>
+      </div>
+    </div>`).join("");
+
+  document.querySelectorAll(".copy-btn").forEach(btn => btn.addEventListener("click", () => {
+    navigator.clipboard?.writeText(btn.dataset.code).catch(()=>{});
+    toast(`Copied ${btn.dataset.code}`, "success");
+  }));
+
+  document.getElementById("deals-grid").innerHTML = RESTAURANTS.filter(r => r.offer).slice(0,4).map(restaurantCardHTML).join("");
+</script>
+</body>
+</html>

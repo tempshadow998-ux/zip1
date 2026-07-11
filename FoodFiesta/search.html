@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Search — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <h1>Search FoodFiesta</h1>
+      <div class="search-bar" style="margin-top:16px; position:relative;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="search-input" placeholder="Search foods or restaurants…" autocomplete="off" />
+        <div id="suggestions" class="card" style="position:absolute; top:110%; left:0; right:0; z-index:20; display:none; padding:8px; max-height:320px; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:32px;">
+    <div class="container filters-layout">
+      <aside>
+        <div class="filter-box">
+          <h6>Filter by type</h6>
+          <label class="radio-row"><input type="radio" name="type" value="all" checked>Everything</label>
+          <label class="radio-row"><input type="radio" name="type" value="food">Foods only</label>
+          <label class="radio-row"><input type="radio" name="type" value="restaurant">Restaurants only</label>
+        </div>
+        <div class="filter-box">
+          <label class="checkbox-row"><input type="checkbox" id="veg-only">Vegetarian only</label>
+        </div>
+        <div class="filter-box">
+          <h6>Sort foods by</h6>
+          <select class="input" id="sort-select">
+            <option value="relevance">Relevance</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="price-desc">Price: high to low</option>
+            <option value="rating-desc">Rating: high to low</option>
+          </select>
+        </div>
+      </aside>
+
+      <div>
+        <div id="rv-section" style="margin-bottom:32px; display:none;">
+          <div class="section-head"><div><span class="eyebrow">Pick up where you left off</span><h2 style="font-size:20px;">Recently viewed</h2></div></div>
+          <div class="rv-strip" id="rv-strip"></div>
+        </div>
+
+        <div class="section-head"><div id="results-heading"><span class="eyebrow">Results</span><h2 style="font-size:20px;">All foods</h2></div></div>
+        <div class="grid grid-4" id="search-results"></div>
+        <p class="text-center muted" id="no-results" style="display:none; padding:40px 0;">Nothing matched that search. Try a dish name or cuisine like "momo" or "sushi".</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("restaurants.html");
+  initShellBehaviors();
+  initFavoriteButtons();
+  initAddToCartButtons();
+
+  const params = new URLSearchParams(location.search);
+  const input = document.getElementById("search-input");
+  input.value = params.get("q") || "";
+
+  // Recently viewed
+  const rvIds = Store.getRecentlyViewed();
+  if (rvIds.length) {
+    document.getElementById("rv-section").style.display = "block";
+    document.getElementById("rv-strip").innerHTML = rvIds.map(id => FOODS.find(f => f.id === id)).filter(Boolean).map(foodCardHTML).join("");
+  }
+
+  function matches(text, q) { return text.toLowerCase().includes(q.toLowerCase()); }
+
+  function runSearch() {
+    const q = input.value.trim();
+    const type = document.querySelector('input[name="type"]:checked').value;
+    const vegOnly = document.getElementById("veg-only").checked;
+    const sort = document.getElementById("sort-select").value;
+
+    let foodResults = q ? FOODS.filter(f => matches(f.name, q) || matches(f.category, q)) : [...FOODS];
+    let restResults = q ? RESTAURANTS.filter(r => matches(r.name, q) || matches(r.cuisine, q)) : [];
+
+    if (vegOnly) foodResults = foodResults.filter(f => f.veg);
+    if (type === "restaurant") foodResults = [];
+    if (type === "food") restResults = [];
+
+    if (sort === "price-asc") foodResults.sort((a,b) => a.price - b.price);
+    if (sort === "price-desc") foodResults.sort((a,b) => b.price - a.price);
+    if (sort === "rating-desc") foodResults.sort((a,b) => b.rating - a.rating);
+
+    document.getElementById("results-heading").innerHTML = `<span class="eyebrow">${foodResults.length + restResults.length} result${(foodResults.length+restResults.length) !== 1 ? "s" : ""}</span><h2 style="font-size:20px;">${q ? `Results for "${q}"` : "All foods"}</h2>`;
+
+    const restHTML = restResults.map(restaurantCardHTML).join("");
+    const foodHTML = foodResults.map(foodCardHTML).join("");
+    document.getElementById("search-results").innerHTML = restHTML + foodHTML;
+    document.getElementById("no-results").style.display = (foodResults.length + restResults.length) ? "none" : "block";
+  }
+
+  function showSuggestions() {
+    const q = input.value.trim();
+    const box = document.getElementById("suggestions");
+    if (!q) { box.style.display = "none"; return; }
+    const foodMatches = FOODS.filter(f => matches(f.name, q)).slice(0,4);
+    const restMatches = RESTAURANTS.filter(r => matches(r.name, q)).slice(0,3);
+    if (!foodMatches.length && !restMatches.length) { box.style.display = "none"; return; }
+    box.innerHTML = [
+      ...restMatches.map(r => `<div class="suggestion-item" data-type="rest" data-id="${r.id}" style="padding:10px 12px; cursor:pointer; border-radius:8px; display:flex; gap:10px; align-items:center;">${r.emoji} <span>${r.name} <span class="small muted">· Restaurant</span></span></div>`),
+      ...foodMatches.map(f => `<div class="suggestion-item" data-type="food" data-id="${f.id}" style="padding:10px 12px; cursor:pointer; border-radius:8px; display:flex; gap:10px; align-items:center;">${f.emoji} <span>${f.name} <span class="small muted">· ${fmtPrice(f.price)}</span></span></div>`)
+    ].join("");
+    box.style.display = "block";
+    box.querySelectorAll(".suggestion-item").forEach(item => {
+      item.addEventListener("mouseenter", () => item.style.background = "rgba(232,93,4,.08)");
+      item.addEventListener("mouseleave", () => item.style.background = "transparent");
+      item.addEventListener("click", () => {
+        if (item.dataset.type === "rest") window.location.href = "restaurant-details.html?id=" + item.dataset.id;
+        else window.location.href = "food-details.html?id=" + item.dataset.id;
+      });
+    });
+  }
+
+  input.addEventListener("input", debounce(() => { runSearch(); showSuggestions(); }, 200));
+  document.addEventListener("click", (e) => { if (!e.target.closest(".search-bar")) document.getElementById("suggestions").style.display = "none"; });
+  document.querySelectorAll('input[name="type"]').forEach(el => el.addEventListener("change", runSearch));
+  document.getElementById("veg-only").addEventListener("change", runSearch);
+  document.getElementById("sort-select").addEventListener("change", runSearch);
+
+  runSearch();
+</script>
+</body>
+</html>

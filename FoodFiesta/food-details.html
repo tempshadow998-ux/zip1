@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Food details — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <div class="container" id="food-content"></div>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("restaurants.html");
+  initShellBehaviors();
+
+  const params = new URLSearchParams(location.search);
+  const food = FOODS.find(f => f.id === params.get("id")) || FOODS[0];
+  const restaurant = RESTAURANTS.find(r => r.id === food.restaurantId);
+  const reviews = REVIEWS.filter(rv => rv.foodId === food.id);
+  const related = FOODS.filter(f => f.restaurantId === food.restaurantId && f.id !== food.id).slice(0,4);
+
+  Store.addRecentlyViewed(food.id);
+  document.title = food.name + " — FoodFiesta";
+
+  const extras = [
+    { id: "cheese", label: "Extra cheese", price: 60 },
+    { id: "spicy", label: "Make it extra spicy", price: 0 },
+    { id: "sauce", label: "Add dipping sauce", price: 40 },
+  ];
+
+  document.getElementById("food-content").innerHTML = `
+    <div class="breadcrumb" style="margin-top:24px;"><a href="index.html">Home</a><span>/</span><a href="restaurant-details.html?id=${restaurant.id}">${restaurant.name}</a><span>/</span>${food.name}</div>
+
+    <div class="grid grid-2" style="gap:44px; align-items:flex-start;">
+      <div class="card" style="aspect-ratio:1/1; background:${restaurant.gradient}; display:flex; align-items:center; justify-content:center; font-size:150px; position:relative;">
+        <span class="fav ${Store.isFavorite(food.id) ? "active" : ""}" data-fav-id="${food.id}" style="position:absolute; top:18px; right:18px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="${Store.isFavorite(food.id) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6z"/></svg>
+        </span>
+        ${food.emoji}
+      </div>
+
+      <div>
+        <div class="tag-row">
+          ${food.popular ? '<span class="badge badge-secondary">Popular</span>' : ""}
+          <span class="badge ${food.veg ? "badge-success" : "badge-primary"}">${food.veg ? "Vegetarian" : "Non-vegetarian"}</span>
+        </div>
+        <h1 style="margin-top:10px;">${food.name}</h1>
+        <p class="muted">from <a href="restaurant-details.html?id=${restaurant.id}" style="text-decoration:underline;">${restaurant.name}</a> · <span class="stars">${starString(food.rating)}</span> ${food.rating}</p>
+        <p>${food.desc}</p>
+        <h2 style="color:var(--primary); font-size:28px;" id="live-price">${fmtPrice(food.price)}</h2>
+
+        <div class="field">
+          <label>Ingredients</label>
+          <div class="tag-row">${food.ingredients.map(i => `<span class="badge badge-dark">${i}</span>`).join("")}</div>
+        </div>
+
+        <div class="field">
+          <label>Nutrition (approx.)</label>
+          <span class="muted small">${food.calories} kcal per serving</span>
+        </div>
+
+        <div class="field">
+          <label>Customize your order</label>
+          <div id="extras-list"></div>
+        </div>
+
+        <div class="field">
+          <label>Quantity</label>
+          <div class="qty-selector">
+            <button id="qty-dec">−</button>
+            <b id="qty-val">1</b>
+            <button id="qty-inc">+</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="add-to-cart-btn" style="margin-top:8px;">Add to cart — <span id="total-price">${fmtPrice(food.price)}</span></button>
+      </div>
+    </div>
+
+    <section class="section">
+      <div class="section-head"><div><span class="eyebrow">From customers</span><h2>Reviews</h2></div></div>
+      ${reviews.length ? `<div class="grid grid-2">${reviews.map(rv => `
+        <div class="card" style="padding:20px;">
+          <div class="flex justify-between items-center"><b>${rv.user}</b><span class="stars">${starString(rv.rating)}</span></div>
+          <p style="margin-top:10px;">${rv.text}</p>
+          <span class="small muted">👍 ${rv.helpful} found this helpful</span>
+        </div>`).join("")}</div>` : `<p class="muted">No reviews yet for this dish — be the first to order and rate it.</p>`}
+    </section>
+
+    <section class="section" style="padding-top:0;">
+      <div class="section-head"><div><span class="eyebrow">You might also like</span><h2>More from ${restaurant.name}</h2></div></div>
+      <div class="grid grid-4">${related.map(foodCardHTML).join("")}</div>
+    </section>
+  `;
+
+  let qty = 1;
+  let selectedExtras = [];
+  document.getElementById("extras-list").innerHTML = extras.map(ex => `
+    <label class="checkbox-row"><input type="checkbox" class="extra-cb" value="${ex.id}" data-price="${ex.price}">${ex.label} ${ex.price ? `(+${fmtPrice(ex.price)})` : "(free)"}</label>
+  `).join("");
+
+  function updateTotal() {
+    const extrasTotal = [...document.querySelectorAll(".extra-cb:checked")].reduce((s,c) => s + (+c.dataset.price), 0);
+    const total = (food.price + extrasTotal) * qty;
+    document.getElementById("total-price").textContent = fmtPrice(total);
+    document.getElementById("live-price").textContent = fmtPrice(food.price + extrasTotal);
+  }
+  document.querySelectorAll(".extra-cb").forEach(cb => cb.addEventListener("change", updateTotal));
+
+  document.getElementById("qty-inc").addEventListener("click", () => { qty++; document.getElementById("qty-val").textContent = qty; updateTotal(); });
+  document.getElementById("qty-dec").addEventListener("click", () => { if (qty > 1) qty--; document.getElementById("qty-val").textContent = qty; updateTotal(); });
+
+  document.getElementById("add-to-cart-btn").addEventListener("click", () => {
+    addToCartFlow(food.id, qty);
+  });
+
+  initFavoriteButtons();
+  initAddToCartButtons();
+</script>
+</body>
+</html>

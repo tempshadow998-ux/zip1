@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Track order — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Home</a><span>/</span>Track order</div>
+      <h1>Track your order</h1>
+      <p class="muted">Order <b id="order-number-label">—</b></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container" style="max-width:760px;">
+      <div class="card" style="padding:36px 28px;">
+        <div class="timeline" id="timeline">
+          <div class="fill" id="timeline-fill"></div>
+          <div class="tl-step" data-step="0"><div class="tl-dot">✅</div><span>Order placed</span></div>
+          <div class="tl-step" data-step="1"><div class="tl-dot">👨‍🍳</div><span>Preparing</span></div>
+          <div class="tl-step" data-step="2"><div class="tl-dot">🔥</div><span>Cooking</span></div>
+          <div class="tl-step" data-step="3"><div class="tl-dot">🛵</div><span>Out for delivery</span></div>
+          <div class="tl-step" data-step="4"><div class="tl-dot">🏠</div><span>Delivered</span></div>
+        </div>
+        <p class="text-center" id="status-text" style="font-weight:600; font-size:16px; color:var(--text);">Preparing your order…</p>
+        <p class="text-center muted" id="eta-text"></p>
+      </div>
+
+      <div class="card" style="padding:24px; margin-top:24px;">
+        <h4>Order details</h4>
+        <div id="tracked-items"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("restaurants.html");
+  initShellBehaviors();
+
+  const order = Store.get("ff_last_order", null);
+  const statusLabels = ["Order placed", "Preparing your order…", "Your food is cooking…", "Out for delivery!", "Delivered — enjoy your meal!"];
+  const stepPercents = [0, 25, 50, 75, 100];
+
+  if (order) {
+    document.getElementById("order-number-label").textContent = order.orderNumber;
+    document.getElementById("tracked-items").innerHTML = order.items.map(i => `<div class="row-between"><span>${i.qty}× ${i.name}</span></div>`).join("");
+  } else {
+    document.getElementById("tracked-items").innerHTML = `<p class="muted">No recent order found — showing a demo order.</p>`;
+  }
+
+  // Simulate progress based on elapsed time since order, cycling for demo purposes
+  const startedAt = order ? order.placedAt : Date.now() - 5 * 60000;
+  function currentStep() {
+    const mins = (Date.now() - startedAt) / 60000;
+    if (mins < 1) return 0;
+    if (mins < 8) return 1;
+    if (mins < 18) return 2;
+    if (mins < 30) return 3;
+    return 4;
+  }
+
+  function render() {
+    const step = currentStep();
+    document.querySelectorAll(".tl-step").forEach((el, i) => {
+      el.classList.toggle("done", i < step);
+      el.classList.toggle("active", i === step);
+    });
+    document.getElementById("timeline-fill").style.width = stepPercents[step] + "%";
+    document.getElementById("status-text").textContent = statusLabels[step];
+    document.getElementById("eta-text").textContent = step < 4 ? "Estimated delivery in " + Math.max(32 - Math.round((Date.now()-startedAt)/60000), 2) + " min" : "Delivered — thanks for ordering!";
+  }
+  render();
+  setInterval(render, 15000);
+</script>
+</body>
+</html>

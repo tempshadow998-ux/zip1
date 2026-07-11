@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Checkout — FoodFiesta</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="page-loader"><div class="loader-spin"></div></div>
+<div id="navbar-root"></div>
+
+<main>
+  <section class="page-banner">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">Home</a><span>/</span><a href="cart.html">Cart</a><span>/</span>Checkout</div>
+      <h1>Checkout</h1>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:32px;">
+    <div class="container">
+      <div class="grid" style="grid-template-columns:1.7fr 1fr; align-items:flex-start; gap:32px;">
+        <form id="checkout-form" novalidate>
+          <div class="card" style="padding:26px; margin-bottom:20px;">
+            <h4>Customer information</h4>
+            <div class="grid grid-2">
+              <div class="field">
+                <label>Full name</label>
+                <input class="input" name="name" placeholder="Your name" />
+                <span class="field-error">Please enter your full name.</span>
+              </div>
+              <div class="field">
+                <label>Phone number</label>
+                <input class="input" name="phone" placeholder="98XXXXXXXX" />
+                <span class="field-error">Enter a valid 10-digit phone number.</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Email</label>
+              <input class="input" name="email" placeholder="you@email.com" />
+              <span class="field-error">Enter a valid email address.</span>
+            </div>
+          </div>
+
+          <div class="card" style="padding:26px; margin-bottom:20px;">
+            <h4>Delivery address</h4>
+            <div class="field">
+              <label>Street address</label>
+              <input class="input" name="address" placeholder="House no., street, landmark" />
+              <span class="field-error">Please enter a delivery address.</span>
+            </div>
+            <div class="grid grid-2">
+              <div class="field">
+                <label>City</label>
+                <input class="input" name="city" placeholder="City" />
+                <span class="field-error">Please enter your city.</span>
+              </div>
+              <div class="field">
+                <label>Delivery notes (optional)</label>
+                <input class="input" name="notes" placeholder="e.g. Ring the bell twice" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:26px;">
+            <h4>Payment method</h4>
+            <label class="radio-row"><input type="radio" name="payment" value="cod" checked>Cash on delivery</label>
+            <label class="radio-row"><input type="radio" name="payment" value="card">Credit / Debit card</label>
+            <label class="radio-row"><input type="radio" name="payment" value="wallet">Digital wallet (eSewa / Khalti)</label>
+            <div id="card-fields" style="display:none; margin-top:14px;">
+              <div class="field">
+                <label>Card number</label>
+                <input class="input" name="cardNumber" placeholder="1234 5678 9012 3456" />
+                <span class="field-error">Enter a valid 16-digit card number.</span>
+              </div>
+              <div class="grid grid-2">
+                <div class="field">
+                  <label>Expiry</label>
+                  <input class="input" name="cardExpiry" placeholder="MM/YY" />
+                  <span class="field-error">Enter expiry as MM/YY.</span>
+                </div>
+                <div class="field">
+                  <label>CVV</label>
+                  <input class="input" name="cardCvv" placeholder="123" />
+                  <span class="field-error">Enter a valid CVV.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div class="card" style="padding:24px; position:sticky; top:100px;">
+          <h4>Order summary</h4>
+          <div id="checkout-summary-items" style="max-height:220px; overflow-y:auto;"></div>
+          <div id="checkout-summary-totals"></div>
+          <button class="btn btn-primary btn-block" id="place-order-btn" style="margin-top:14px;">Confirm order</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="footer-root"></div>
+<div id="cart-drawer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/components.js"></script>
+<script src="js/script.js"></script>
+<script>
+  mountShell("restaurants.html");
+  initShellBehaviors();
+
+  const cart = Store.getCart();
+  if (!cart.length) { window.location.href = "cart.html"; }
+
+  document.getElementById("checkout-summary-items").innerHTML = cart.map(line => {
+    const f = FOODS.find(x => x.id === line.foodId);
+    return f ? `<div class="row-between"><span>${line.qty}× ${f.name}</span><b>${fmtPrice(f.price * line.qty)}</b></div>` : "";
+  }).join("");
+
+  const subtotal = Store.cartSubtotal();
+  const coupon = Store.getAppliedCoupon();
+  let discount = 0;
+  if (coupon && subtotal >= coupon.minOrder) {
+    if (coupon.type === "flat") discount = coupon.value;
+    if (coupon.type === "percent") discount = Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity);
+  }
+  let delivery = subtotal > 800 ? 0 : 60;
+  if (coupon && coupon.type === "shipping") delivery = 0;
+  const tax = Math.round(subtotal * 0.05);
+  const total = Math.max(subtotal - discount, 0) + delivery + tax;
+
+  document.getElementById("checkout-summary-totals").innerHTML = `
+    <div class="row-between" style="border-top:1px solid var(--border); padding-top:10px; margin-top:8px;"><span>Subtotal</span><b>${fmtPrice(subtotal)}</b></div>
+    ${discount > 0 ? `<div class="row-between" style="color:var(--success);"><span>Discount</span><b>-${fmtPrice(discount)}</b></div>` : ""}
+    <div class="row-between"><span>Delivery</span><b>${delivery === 0 ? "Free" : fmtPrice(delivery)}</b></div>
+    <div class="row-between"><span>Tax</span><b>${fmtPrice(tax)}</b></div>
+    <div class="row-between" style="font-size:17px;"><span>Total</span><b style="color:var(--primary);">${fmtPrice(total)}</b></div>
+  `;
+
+  document.querySelectorAll('input[name="payment"]').forEach(r => r.addEventListener("change", () => {
+    document.getElementById("card-fields").style.display = document.querySelector('input[name="payment"]:checked').value === "card" ? "block" : "none";
+  }));
+
+  const form = document.getElementById("checkout-form");
+  const validators = {
+    name: v => v.trim().length >= 3,
+    phone: v => /^9\d{9}$/.test(v.trim()),
+    email: v => validateEmail(v.trim()),
+    address: v => v.trim().length >= 5,
+    city: v => v.trim().length >= 2,
+    cardNumber: v => /^\d{4}\s?\d{4}\s?\d{4}\s?\d{4}$/.test(v.trim()),
+    cardExpiry: v => /^(0[1-9]|1[0-2])\/\d{2}$/.test(v.trim()),
+    cardCvv: v => /^\d{3,4}$/.test(v.trim()),
+  };
+
+  function validateField(name) {
+    const input = form.querySelector(`[name="${name}"]`);
+    if (!input) return true;
+    const field = input.closest(".field");
+    const valid = validators[name] ? validators[name](input.value) : true;
+    field.classList.toggle("has-error", !valid);
+    return valid;
+  }
+
+  document.getElementById("place-order-btn").addEventListener("click", () => {
+    const isCard = document.querySelector('input[name="payment"]:checked').value === "card";
+    const fieldsToCheck = ["name","phone","email","address","city", ...(isCard ? ["cardNumber","cardExpiry","cardCvv"] : [])];
+    let allValid = true;
+    fieldsToCheck.forEach(f => { if (!validateField(f)) allValid = false; });
+
+    if (!allValid) {
+      toast("Please fix the highlighted fields", "error");
+      form.querySelector(".has-error input, .has-error")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    const orderNumber = "FF" + Math.floor(100000 + Math.random() * 900000);
+    Store.set("ff_last_order", {
+      orderNumber,
+      total,
+      placedAt: Date.now(),
+      items: cart.map(l => { const f = FOODS.find(x => x.id === l.foodId); return { name: f.name, qty: l.qty }; }),
+    });
+    Store.clearCart();
+    Store.setAppliedCoupon(null);
+    window.location.href = "order-success.html";
+  });
+</script>
+</body>
+</html>
