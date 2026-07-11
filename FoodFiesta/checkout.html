@@ -18,85 +18,28 @@
     </div>
   </section>
 
-  <section class="section" style="padding-top:32px;">
+  <section class="section" style="padding-top:24px;">
     <div class="container">
-      <div class="grid" style="grid-template-columns:1.7fr 1fr; align-items:flex-start; gap:32px;">
-        <form id="checkout-form" novalidate>
-          <div class="card" style="padding:26px; margin-bottom:20px;">
-            <h4>Customer information</h4>
-            <div class="grid grid-2">
-              <div class="field">
-                <label>Full name</label>
-                <input class="input" name="name" placeholder="Your name" />
-                <span class="field-error">Please enter your full name.</span>
-              </div>
-              <div class="field">
-                <label>Phone number</label>
-                <input class="input" name="phone" placeholder="98XXXXXXXX" />
-                <span class="field-error">Enter a valid 10-digit phone number.</span>
-              </div>
-            </div>
-            <div class="field">
-              <label>Email</label>
-              <input class="input" name="email" placeholder="you@email.com" />
-              <span class="field-error">Enter a valid email address.</span>
-            </div>
-          </div>
 
-          <div class="card" style="padding:26px; margin-bottom:20px;">
-            <h4>Delivery address</h4>
-            <div class="field">
-              <label>Street address</label>
-              <input class="input" name="address" placeholder="House no., street, landmark" />
-              <span class="field-error">Please enter a delivery address.</span>
-            </div>
-            <div class="grid grid-2">
-              <div class="field">
-                <label>City</label>
-                <input class="input" name="city" placeholder="City" />
-                <span class="field-error">Please enter your city.</span>
-              </div>
-              <div class="field">
-                <label>Delivery notes (optional)</label>
-                <input class="input" name="notes" placeholder="e.g. Ring the bell twice" />
-              </div>
-            </div>
-          </div>
-
-          <div class="card" style="padding:26px;">
-            <h4>Payment method</h4>
-            <label class="radio-row"><input type="radio" name="payment" value="cod" checked>Cash on delivery</label>
-            <label class="radio-row"><input type="radio" name="payment" value="card">Credit / Debit card</label>
-            <label class="radio-row"><input type="radio" name="payment" value="wallet">Digital wallet (eSewa / Khalti)</label>
-            <div id="card-fields" style="display:none; margin-top:14px;">
-              <div class="field">
-                <label>Card number</label>
-                <input class="input" name="cardNumber" placeholder="1234 5678 9012 3456" />
-                <span class="field-error">Enter a valid 16-digit card number.</span>
-              </div>
-              <div class="grid grid-2">
-                <div class="field">
-                  <label>Expiry</label>
-                  <input class="input" name="cardExpiry" placeholder="MM/YY" />
-                  <span class="field-error">Enter expiry as MM/YY.</span>
-                </div>
-                <div class="field">
-                  <label>CVV</label>
-                  <input class="input" name="cardCvv" placeholder="123" />
-                  <span class="field-error">Enter a valid CVV.</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </form>
-
-        <div class="card" style="padding:24px; position:sticky; top:100px;">
-          <h4>Order summary</h4>
-          <div id="checkout-summary-items" style="max-height:220px; overflow-y:auto;"></div>
-          <div id="checkout-summary-totals"></div>
-          <button class="btn btn-primary btn-block" id="place-order-btn" style="margin-top:14px;">Confirm order</button>
+      <!-- Progress Stepper -->
+      <div class="checkout-stepper" id="checkout-stepper">
+        <div class="step completed">
+          <div class="step-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <span class="step-label">Shopping Cart</span>
+        </div>
+        <div class="step-line active"></div>
+        <div class="step active">
+          <div class="step-circle">2</div>
+          <span class="step-label">Checkout</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step">
+          <div class="step-circle">3</div>
+          <span class="step-label">Order Confirmation</span>
         </div>
       </div>
+
+      <div class="checkout-layout" id="checkout-content"></div>
     </div>
   </section>
 </main>
@@ -114,43 +57,382 @@
   const cart = Store.getCart();
   if (!cart.length) { window.location.href = "cart.html"; }
 
-  document.getElementById("checkout-summary-items").innerHTML = cart.map(line => {
-    const f = FOODS.find(x => x.id === line.foodId);
-    return f ? `<div class="row-between"><span>${line.qty}× ${f.name}</span><b>${fmtPrice(f.price * line.qty)}</b></div>` : "";
-  }).join("");
+  const PAYMENT_METHODS = [
+    { id: "cod", label: "Cash on Delivery", desc: "Pay when your food arrives", icon: "💵" },
+    { id: "card", label: "Credit / Debit Card", desc: "Visa, Mastercard, Amex", icon: "💳" },
+    { id: "wallet", label: "eWallet", desc: "eSewa, Khalti, IME Pay", icon: "📱" },
+    { id: "banking", label: "Online Banking", desc: "Direct bank transfer", icon: "🏦" }
+  ];
 
-  const subtotal = Store.cartSubtotal();
-  const coupon = Store.getAppliedCoupon();
-  let discount = 0;
-  if (coupon && subtotal >= coupon.minOrder) {
-    if (coupon.type === "flat") discount = coupon.value;
-    if (coupon.type === "percent") discount = Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity);
+  const DELIVERY_METHODS = [
+    { id: "standard", label: "Standard Delivery", desc: "30–45 min", fee: null },
+    { id: "express", label: "Express Delivery", desc: "15–20 min", fee: 100 },
+    { id: "pickup", label: "Self Pickup", desc: "No delivery fee", fee: 0 }
+  ];
+
+  function estDeliveryTime() {
+    const opt = Store.getDeliveryOption();
+    if (opt === "express") return "15–20 min";
+    if (opt === "pickup") return "Ready in 10–15 min";
+    return "30–45 min";
   }
-  let delivery = subtotal > 800 ? 0 : 60;
-  if (coupon && coupon.type === "shipping") delivery = 0;
-  const tax = Math.round(subtotal * 0.05);
-  const total = Math.max(subtotal - discount, 0) + delivery + tax;
 
-  document.getElementById("checkout-summary-totals").innerHTML = `
-    <div class="row-between" style="border-top:1px solid var(--border); padding-top:10px; margin-top:8px;"><span>Subtotal</span><b>${fmtPrice(subtotal)}</b></div>
-    ${discount > 0 ? `<div class="row-between" style="color:var(--success);"><span>Discount</span><b>-${fmtPrice(discount)}</b></div>` : ""}
-    <div class="row-between"><span>Delivery</span><b>${delivery === 0 ? "Free" : fmtPrice(delivery)}</b></div>
-    <div class="row-between"><span>Tax</span><b>${fmtPrice(tax)}</b></div>
-    <div class="row-between" style="font-size:17px;"><span>Total</span><b style="color:var(--primary);">${fmtPrice(total)}</b></div>
+  document.getElementById("checkout-content").innerHTML = `
+    <div class="checkout-main">
+      <form id="checkout-form" novalidate>
+
+        <!-- Customer Information -->
+        <div class="card checkout-card">
+          <div class="checkout-card-head">
+            <span class="checkout-step-num">1</span>
+            <h4>Customer Information</h4>
+          </div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label>Full Name <span class="req">*</span></label>
+              <input class="input" name="name" placeholder="John Doe" autocomplete="name" />
+              <span class="field-error" data-error="name">Please enter your full name (at least 3 characters).</span>
+            </div>
+            <div class="field">
+              <label>Email Address <span class="req">*</span></label>
+              <input class="input" name="email" type="email" placeholder="you@email.com" autocomplete="email" />
+              <span class="field-error" data-error="email">Please enter a valid email address.</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Phone Number <span class="req">*</span></label>
+            <input class="input" name="phone" type="tel" placeholder="98XXXXXXXX" autocomplete="tel" />
+            <span class="field-error" data-error="phone">Enter a valid 10-digit Nepali phone number.</span>
+          </div>
+        </div>
+
+        <!-- Delivery Address -->
+        <div class="card checkout-card">
+          <div class="checkout-card-head">
+            <span class="checkout-step-num">2</span>
+            <h4>Delivery Address</h4>
+          </div>
+          <div class="field">
+            <label>Street Address <span class="req">*</span></label>
+            <input class="input" name="address" placeholder="House no., street, landmark" autocomplete="street-address" />
+            <span class="field-error" data-error="address">Please enter your street address.</span>
+          </div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label>City <span class="req">*</span></label>
+              <input class="input" name="city" placeholder="Kathmandu" autocomplete="address-level2" />
+              <span class="field-error" data-error="city">Please enter your city.</span>
+            </div>
+            <div class="field">
+              <label>State / Province <span class="req">*</span></label>
+              <input class="input" name="state" placeholder="Bagmati" autocomplete="address-level1" />
+              <span class="field-error" data-error="state">Please enter your state or province.</span>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label>Postal Code <span class="req">*</span></label>
+              <input class="input" name="postal" placeholder="44600" autocomplete="postal-code" />
+              <span class="field-error" data-error="postal">Please enter a valid postal code.</span>
+            </div>
+            <div class="field">
+              <label>Delivery Instructions (optional)</label>
+              <input class="input" name="instructions" placeholder="e.g. Ring the bell twice" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Delivery Method -->
+        <div class="card checkout-card">
+          <div class="checkout-card-head">
+            <span class="checkout-step-num">3</span>
+            <h4>Delivery Method</h4>
+          </div>
+          <div class="delivery-options" id="delivery-options">
+            ${DELIVERY_METHODS.map(o => `
+              <div class="delivery-opt ${Store.getDeliveryOption() === o.id ? "selected" : ""}" data-delivery="${o.id}">
+                <div class="delivery-opt-radio"></div>
+                <div class="delivery-opt-body">
+                  <div class="delivery-opt-label">${o.label}</div>
+                  <div class="delivery-opt-desc">${o.desc}</div>
+                </div>
+                <div class="delivery-opt-fee">${o.fee === null ? "Free over Rs. 800" : o.fee === 0 ? "Free" : fmtPrice(o.fee)}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- Payment Method -->
+        <div class="card checkout-card">
+          <div class="checkout-card-head">
+            <span class="checkout-step-num">4</span>
+            <h4>Payment Method</h4>
+          </div>
+          <div class="payment-grid" id="payment-grid">
+            ${PAYMENT_METHODS.map(p => `
+              <div class="payment-card ${p.id === "cod" ? "selected" : ""}" data-payment="${p.id}">
+                <div class="payment-icon">${p.icon}</div>
+                <div class="payment-body">
+                  <div class="payment-label">${p.label}</div>
+                  <div class="payment-desc">${p.desc}</div>
+                </div>
+                <div class="payment-radio"></div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="card-fields" id="card-fields" style="display:none;">
+            <div class="card-fields-inner">
+              <div class="field">
+                <label>Card Number <span class="req">*</span></label>
+                <input class="input" name="cardNumber" placeholder="1234 5678 9012 3456" maxlength="19" inputmode="numeric" />
+                <span class="field-error" data-error="cardNumber">Enter a valid 16-digit card number.</span>
+              </div>
+              <div class="field">
+                <label>Cardholder Name <span class="req">*</span></label>
+                <input class="input" name="cardName" placeholder="Name on card" autocomplete="cc-name" />
+                <span class="field-error" data-error="cardName">Enter the cardholder name.</span>
+              </div>
+              <div class="grid grid-2">
+                <div class="field">
+                  <label>Expiry Date <span class="req">*</span></label>
+                  <input class="input" name="cardExpiry" placeholder="MM/YY" maxlength="5" inputmode="numeric" />
+                  <span class="field-error" data-error="cardExpiry">Enter expiry as MM/YY.</span>
+                </div>
+                <div class="field">
+                  <label>CVV <span class="req">*</span></label>
+                  <input class="input" name="cardCvv" placeholder="123" maxlength="4" inputmode="numeric" autocomplete="cc-csc" />
+                  <span class="field-error" data-error="cardCvv">Enter a valid 3–4 digit CVV.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Promo Code -->
+        <div class="card checkout-card">
+          <div class="checkout-card-head">
+            <span class="checkout-step-num">5</span>
+            <h4>Promo Code</h4>
+          </div>
+          <div class="coupon-area" id="coupon-area">
+            <div class="coupon-input-row" id="coupon-input-row">
+              <input type="text" class="input" id="coupon-input" placeholder="e.g. WELCOME10" />
+              <button class="btn btn-outline" type="button" id="apply-coupon">Apply</button>
+            </div>
+            <span class="small muted" id="coupon-msg"></span>
+            <div class="coupon-applied" id="coupon-applied" style="display:none;">
+              <div class="coupon-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+                <span id="coupon-applied-label"></span>
+              </div>
+              <button class="coupon-remove" type="button" id="remove-coupon">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Notes -->
+        <div class="card checkout-card">
+          <div class="checkout-card-head">
+            <span class="checkout-step-num">6</span>
+            <h4>Order Notes</h4>
+          </div>
+          <div class="field">
+            <label>Special instructions (optional)</label>
+            <textarea class="input" name="orderNotes" rows="3" placeholder="Leave delivery instructions, allergy info, or anything else we should know..."></textarea>
+          </div>
+        </div>
+
+        <!-- Terms -->
+        <div class="terms-row">
+          <label class="terms-check">
+            <input type="checkbox" id="terms-check" />
+            <span class="terms-checkmark"></span>
+            <span class="terms-text">I agree to the <a href="#">Terms &amp; Conditions</a> and <a href="#">Privacy Policy</a>.</span>
+          </label>
+        </div>
+      </form>
+    </div>
+
+    <!-- Sticky Order Summary -->
+    <div class="checkout-summary-col">
+      <div class="card checkout-summary" id="checkout-summary">
+        <h4 style="margin:0 0 18px; font-size:18px;">Order Summary</h4>
+        <div id="summary-items"></div>
+        <div class="summary-divider"></div>
+        <div id="summary-totals"></div>
+        <div class="summary-eta">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span id="eta-text">Estimated delivery: ${estDeliveryTime()}</span>
+        </div>
+        <button class="btn btn-primary btn-block" id="place-order-btn" disabled style="margin-top:16px;">Place Order</button>
+        <a href="cart.html" class="btn btn-ghost btn-block" style="margin-top:8px;">← Back to cart</a>
+      </div>
+    </div>
   `;
 
-  document.querySelectorAll('input[name="payment"]').forEach(r => r.addEventListener("change", () => {
-    document.getElementById("card-fields").style.display = document.querySelector('input[name="payment"]:checked').value === "card" ? "block" : "none";
-  }));
+  /* ============ Summary rendering ============ */
+  function renderSummary() {
+    const cart = Store.getCart();
+    const itemsEl = document.getElementById("summary-items");
+    const totalsEl = document.getElementById("summary-totals");
+    const etaEl = document.getElementById("eta-text");
 
+    itemsEl.innerHTML = cart.map(line => {
+      const f = FOODS.find(x => x.id === line.foodId);
+      if (!f) return "";
+      const r = RESTAURANTS.find(rr => rr.id === f.restaurantId);
+      const customStr = line.customizations ? formatCustomizations(line.customizations) : "";
+      return `
+        <div class="summary-item">
+          <div class="summary-item-thumb" style="background:${r.gradient};">${f.emoji}</div>
+          <div class="summary-item-body">
+            <div class="summary-item-name">${f.name}</div>
+            <div class="summary-item-qty">Qty: ${line.qty}</div>
+            ${customStr ? `<div class="summary-item-custom">${customStr}</div>` : ""}
+          </div>
+          <b class="summary-item-price">${fmtPrice(Store.lineSubtotal(line))}</b>
+        </div>`;
+    }).join("");
+
+    const subtotal = Store.cartSubtotal();
+    const coupon = Store.getAppliedCoupon();
+    let discount = 0;
+    if (coupon && subtotal >= coupon.minOrder) {
+      if (coupon.type === "flat") discount = coupon.value;
+      if (coupon.type === "percent") discount = Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity);
+    }
+    const delivery = computeDeliveryFee(subtotal);
+    const tax = Math.round(subtotal * 0.05);
+    const total = Math.max(subtotal - discount, 0) + delivery + tax;
+    const itemCount = cart.reduce((s, l) => s + l.qty, 0);
+
+    totalsEl.innerHTML = `
+      <div class="row-between"><span>Items (${itemCount})</span><b>${fmtPrice(subtotal)}</b></div>
+      ${discount > 0 ? `<div class="row-between" style="color:var(--success);"><span>Discount</span><b>-${fmtPrice(discount)}</b></div>` : ""}
+      <div class="row-between"><span>Delivery Fee</span><b>${delivery === 0 ? "Free" : fmtPrice(delivery)}</b></div>
+      <div class="row-between"><span>Tax (5%)</span><b>${fmtPrice(tax)}</b></div>
+      <div class="summary-total"><span>Grand Total</span><b>${fmtPrice(total)}</b></div>
+    `;
+
+    if (etaEl) etaEl.textContent = "Estimated delivery: " + estDeliveryTime();
+
+    const sbTotal = document.getElementById("sb-total");
+    if (sbTotal) sbTotal.textContent = fmtPrice(total);
+  }
+
+  /* ============ Delivery method ============ */
+  document.querySelectorAll(".delivery-opt").forEach(opt => {
+    opt.addEventListener("click", () => {
+      document.querySelectorAll(".delivery-opt").forEach(o => o.classList.remove("selected"));
+      opt.classList.add("selected");
+      Store.setDeliveryOption(opt.dataset.delivery);
+      renderSummary();
+    });
+  });
+
+  /* ============ Payment method ============ */
+  let selectedPayment = "cod";
+  const cardFields = document.getElementById("card-fields");
+
+  document.querySelectorAll(".payment-card").forEach(pc => {
+    pc.addEventListener("click", () => {
+      document.querySelectorAll(".payment-card").forEach(p => p.classList.remove("selected"));
+      pc.classList.add("selected");
+      selectedPayment = pc.dataset.payment;
+      cardFields.style.display = selectedPayment === "card" ? "block" : "none";
+      if (selectedPayment === "card") {
+        cardFields.classList.add("card-fields-show");
+      }
+    });
+  });
+
+  /* ============ Card input formatting ============ */
+  const cardNumberInput = document.querySelector('[name="cardNumber"]');
+  cardNumberInput.addEventListener("input", () => {
+    let v = cardNumberInput.value.replace(/\s/g, "").replace(/\D/g, "").slice(0, 16);
+    cardNumberInput.value = v.replace(/(.{4})/g, "$1 ").trim();
+  });
+
+  const cardExpiryInput = document.querySelector('[name="cardExpiry"]');
+  cardExpiryInput.addEventListener("input", () => {
+    let v = cardExpiryInput.value.replace(/\D/g, "").slice(0, 4);
+    if (v.length >= 3) v = v.slice(0, 2) + "/" + v.slice(2);
+    cardExpiryInput.value = v;
+  });
+
+  const cardCvvInput = document.querySelector('[name="cardCvv"]');
+  cardCvvInput.addEventListener("input", () => {
+    cardCvvInput.value = cardCvvInput.value.replace(/\D/g, "").slice(0, 4);
+  });
+
+  /* ============ Coupon ============ */
+  const applyBtn = document.getElementById("apply-coupon");
+  const couponInput = document.getElementById("coupon-input");
+  const couponMsg = document.getElementById("coupon-msg");
+
+  function showCouponApplied(coupon) {
+    document.getElementById("coupon-applied").style.display = "flex";
+    document.getElementById("coupon-applied-label").textContent = `${coupon.code} — ${coupon.label}`;
+    document.getElementById("coupon-input-row").style.display = "none";
+  }
+
+  applyBtn.addEventListener("click", () => {
+    const code = couponInput.value.trim().toUpperCase();
+    if (!code) { couponMsg.textContent = "Enter a coupon code."; couponMsg.style.color = "var(--error)"; return; }
+    const coupon = COUPONS.find(c => c.code === code);
+    if (!coupon) {
+      couponMsg.textContent = "Invalid coupon code.";
+      couponMsg.style.color = "var(--error)";
+      couponInput.classList.add("shake");
+      setTimeout(() => couponInput.classList.remove("shake"), 400);
+      return;
+    }
+    const subtotal = Store.cartSubtotal();
+    if (subtotal < coupon.minOrder) {
+      couponMsg.textContent = `Add ${fmtPrice(coupon.minOrder - subtotal)} more to use this code.`;
+      couponMsg.style.color = "var(--error)";
+      return;
+    }
+    Store.setAppliedCoupon(coupon);
+    couponMsg.textContent = "";
+    showCouponApplied(coupon);
+    toast("Coupon applied!", "success");
+    renderSummary();
+  });
+
+  const existing = Store.getAppliedCoupon();
+  if (existing) showCouponApplied(existing);
+
+  document.getElementById("remove-coupon").addEventListener("click", () => {
+    Store.setAppliedCoupon(null);
+    document.getElementById("coupon-applied").style.display = "none";
+    document.getElementById("coupon-input-row").style.display = "flex";
+    couponInput.value = "";
+    couponMsg.textContent = "";
+    toast("Coupon removed");
+    renderSummary();
+  });
+
+  /* ============ Terms checkbox ============ */
+  const termsCheck = document.getElementById("terms-check");
+  const placeOrderBtn = document.getElementById("place-order-btn");
+  termsCheck.addEventListener("change", () => {
+    placeOrderBtn.disabled = !termsCheck.checked;
+  });
+
+  /* ============ Form validation ============ */
   const form = document.getElementById("checkout-form");
   const validators = {
     name: v => v.trim().length >= 3,
+    email: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
     phone: v => /^9\d{9}$/.test(v.trim()),
-    email: v => validateEmail(v.trim()),
     address: v => v.trim().length >= 5,
     city: v => v.trim().length >= 2,
-    cardNumber: v => /^\d{4}\s?\d{4}\s?\d{4}\s?\d{4}$/.test(v.trim()),
+    state: v => v.trim().length >= 2,
+    postal: v => /^\d{4,6}$/.test(v.trim()),
+    cardNumber: v => /^\d{4}\s\d{4}\s\d{4}\s\d{4}$/.test(v.trim()),
+    cardName: v => v.trim().length >= 3,
     cardExpiry: v => /^(0[1-9]|1[0-2])\/\d{2}$/.test(v.trim()),
     cardCvv: v => /^\d{3,4}$/.test(v.trim()),
   };
@@ -160,33 +442,135 @@
     if (!input) return true;
     const field = input.closest(".field");
     const valid = validators[name] ? validators[name](input.value) : true;
-    field.classList.toggle("has-error", !valid);
+    if (valid) {
+      field.classList.remove("has-error");
+      field.classList.add("has-success");
+    } else {
+      field.classList.add("has-error");
+      field.classList.remove("has-success");
+    }
     return valid;
   }
 
-  document.getElementById("place-order-btn").addEventListener("click", () => {
-    const isCard = document.querySelector('input[name="payment"]:checked').value === "card";
-    const fieldsToCheck = ["name","phone","email","address","city", ...(isCard ? ["cardNumber","cardExpiry","cardCvv"] : [])];
+  // real-time validation on blur
+  Object.keys(validators).forEach(name => {
+    const input = form.querySelector(`[name="${name}"]`);
+    if (!input) return;
+    input.addEventListener("blur", () => validateField(name));
+    input.addEventListener("input", () => {
+      const field = input.closest(".field");
+      if (field.classList.contains("has-error")) validateField(name);
+    });
+  });
+
+  /* ============ Place order ============ */
+  placeOrderBtn.addEventListener("click", () => {
+    const isCard = selectedPayment === "card";
+    const fieldsToCheck = ["name", "email", "phone", "address", "city", "state", "postal",
+      ...(isCard ? ["cardNumber", "cardName", "cardExpiry", "cardCvv"] : [])];
     let allValid = true;
     fieldsToCheck.forEach(f => { if (!validateField(f)) allValid = false; });
 
-    if (!allValid) {
-      toast("Please fix the highlighted fields", "error");
-      form.querySelector(".has-error input, .has-error")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!termsCheck.checked) {
+      toast("Please accept the Terms & Conditions", "error");
       return;
     }
 
-    const orderNumber = "FF" + Math.floor(100000 + Math.random() * 900000);
-    Store.set("ff_last_order", {
+    if (!allValid) {
+      toast("Please fix the highlighted fields", "error");
+      const firstError = form.querySelector(".has-error");
+      if (firstError) firstError.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    const cart = Store.getCart();
+    const subtotal = Store.cartSubtotal();
+    const coupon = Store.getAppliedCoupon();
+    let discount = 0;
+    if (coupon && subtotal >= coupon.minOrder) {
+      if (coupon.type === "flat") discount = coupon.value;
+      if (coupon.type === "percent") discount = Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity);
+    }
+    const delivery = computeDeliveryFee(subtotal);
+    const tax = Math.round(subtotal * 0.05);
+    const total = Math.max(subtotal - discount, 0) + delivery + tax;
+
+    const orderNumber = "FF" + Date.now().toString().slice(-6);
+    const order = {
       orderNumber,
       total,
+      subtotal,
+      discount,
+      delivery,
+      tax,
       placedAt: Date.now(),
-      items: cart.map(l => { const f = FOODS.find(x => x.id === l.foodId); return { name: f.name, qty: l.qty }; }),
-    });
+      deliveryOption: Store.getDeliveryOption(),
+      paymentMethod: selectedPayment,
+      eta: estDeliveryTime(),
+      customer: {
+        name: form.querySelector('[name="name"]').value.trim(),
+        email: form.querySelector('[name="email"]').value.trim(),
+        phone: form.querySelector('[name="phone"]').value.trim(),
+      },
+      address: {
+        street: form.querySelector('[name="address"]').value.trim(),
+        city: form.querySelector('[name="city"]').value.trim(),
+        state: form.querySelector('[name="state"]').value.trim(),
+        postal: form.querySelector('[name="postal"]').value.trim(),
+        instructions: form.querySelector('[name="instructions"]').value.trim(),
+      },
+      notes: form.querySelector('[name="orderNotes"]').value.trim(),
+      couponCode: coupon ? coupon.code : null,
+      items: cart.map(l => {
+        const f = FOODS.find(x => x.id === l.foodId);
+        const r = RESTAURANTS.find(rr => rr.id === f.restaurantId);
+        return {
+          name: f.name,
+          emoji: f.emoji,
+          gradient: r.gradient,
+          restaurant: r.name,
+          qty: l.qty,
+          price: Store.lineSubtotal(l),
+          customizations: l.customizations ? formatCustomizations(l.customizations) : null,
+        };
+      }),
+    };
+
+    Store.set("ff_last_order", order);
+
+    // save to order history
+    const history = Store.get("ff_order_history", []);
+    history.unshift(order);
+    Store.set("ff_order_history", history);
+
     Store.clearCart();
     Store.setAppliedCoupon(null);
-    window.location.href = "order-success.html";
+
+    // button loading state
+    placeOrderBtn.disabled = true;
+    placeOrderBtn.textContent = "Placing order...";
+    setTimeout(() => { window.location.href = "order-success.html"; }, 800);
   });
+
+  /* ============ Sticky mobile bar ============ */
+  const stickyBar = document.createElement("div");
+  stickyBar.className = "fd-sticky-bar checkout-sticky-bar";
+  stickyBar.innerHTML = `
+    <div><div class="sb-label">Total</div><div class="sb-price" id="sb-total">Rs. 0</div></div>
+    <button class="btn btn-primary" id="sb-place-order" disabled>Place Order</button>
+  `;
+  document.body.appendChild(stickyBar);
+  const sbPlaceOrder = stickyBar.querySelector("#sb-place-order");
+  sbPlaceOrder.addEventListener("click", () => placeOrderBtn.click());
+  termsCheck.addEventListener("change", () => { sbPlaceOrder.disabled = !termsCheck.checked; });
+
+  function toggleStickyBar() {
+    stickyBar.classList.toggle("show", window.innerWidth <= 760);
+  }
+  toggleStickyBar();
+  window.addEventListener("resize", toggleStickyBar);
+
+  renderSummary();
 </script>
 </body>
 </html>
