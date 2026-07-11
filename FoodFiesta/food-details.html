@@ -28,53 +28,167 @@
   const food = FOODS.find(f => f.id === params.get("id")) || FOODS[0];
   const restaurant = RESTAURANTS.find(r => r.id === food.restaurantId);
   const reviews = REVIEWS.filter(rv => rv.foodId === food.id);
-  const related = FOODS.filter(f => f.restaurantId === food.restaurantId && f.id !== food.id).slice(0,4);
+  const related = FOODS.filter(f => f.restaurantId === food.restaurantId && f.id !== food.id).slice(0, 4);
+  const similarDishes = FOODS.filter(f => f.category === food.category && f.id !== food.id).slice(0, 4);
 
   Store.addRecentlyViewed(food.id);
   document.title = food.name + " — FoodFiesta";
 
-  const extras = [
-    { id: "cheese", label: "Extra cheese", price: 60 },
-    { id: "spicy", label: "Make it extra spicy", price: 0 },
-    { id: "sauce", label: "Add dipping sauce", price: 40 },
+  // Gallery images — use emoji on gradient backgrounds (no external images)
+  const galleryEmojis = [food.emoji, "🍽️", "🥢", "📸", "🧾"];
+  const gallery = galleryEmojis.map((em, i) => ({
+    emoji: em,
+    gradient: i === 0 ? restaurant.gradient : RESTAURANTS[(i + 2) % RESTAURANTS.length].gradient
+  }));
+
+  // Customization options
+  const sizeOptions = [
+    { id: "small", label: "Small", price: -80 },
+    { id: "medium", label: "Medium", price: 0, default: true },
+    { id: "large", label: "Large", price: 120 }
+  ];
+  const spiceOptions = [
+    { id: "mild", label: "Mild", price: 0, default: true },
+    { id: "medium", label: "Medium", price: 0 },
+    { id: "hot", label: "Hot", price: 0 }
+  ];
+  const toppings = [
+    { id: "cheese", label: "Extra Cheese", price: 60 },
+    { id: "mushrooms", label: "Mushrooms", price: 40 },
+    { id: "chicken", label: "Chicken", price: 80 },
+    { id: "olives", label: "Olives", price: 35 },
+    { id: "jalapenos", label: "Jalapeños", price: 30 }
+  ];
+  const drinks = [
+    { id: "none", label: "No drink", price: 0, default: true },
+    { id: "cola", label: "Coca-Cola", price: 90 },
+    { id: "sprite", label: "Sprite", price: 90 },
+    { id: "water", label: "Water", price: 50 }
+  ];
+  const desserts = [
+    { id: "none", label: "No dessert", price: 0, default: true },
+    { id: "brownie", label: "Brownie", price: 150 },
+    { id: "icecream", label: "Ice Cream", price: 120 }
   ];
 
-  document.getElementById("food-content").innerHTML = `
-    <div class="breadcrumb" style="margin-top:24px;"><a href="index.html">Home</a><span>/</span><a href="restaurant-details.html?id=${restaurant.id}">${restaurant.name}</a><span>/</span>${food.name}</div>
+  // Nutrition data
+  const nutrition = [
+    { label: "Calories", value: food.calories, unit: "kcal" },
+    { label: "Protein", value: Math.round(food.calories * 0.12), unit: "g" },
+    { label: "Carbohydrates", value: Math.round(food.calories * 0.5 / 4), unit: "g" },
+    { label: "Fat", value: Math.round(food.calories * 0.3 / 9), unit: "g" },
+    { label: "Fiber", value: Math.round(food.calories * 0.03), unit: "g" },
+    { label: "Sodium", value: Math.round(food.calories * 0.6), unit: "mg" }
+  ];
 
-    <div class="grid grid-2" style="gap:44px; align-items:flex-start;">
-      <div class="card" style="aspect-ratio:1/1; background:${restaurant.gradient}; display:flex; align-items:center; justify-content:center; font-size:150px; position:relative;">
-        <span class="fav ${Store.isFavorite(food.id) ? "active" : ""}" data-fav-id="${food.id}" style="position:absolute; top:18px; right:18px;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="${Store.isFavorite(food.id) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6z"/></svg>
-        </span>
-        ${food.emoji}
+  // Frequently bought together
+  const fbt = FOODS.filter(f => f.id !== food.id && f.restaurantId === food.restaurantId).slice(0, 4);
+  const fbtIds = fbt.map(f => f.id);
+
+  // Review avatars
+  const avatarEmojis = ["👩🏽", "🧑🏽", "👩🏻", "🧑🏻", "👨🏽", "👩🏾", "🧑🏾", "👨🏻"];
+
+  function fmtSigned(n) {
+    if (n === 0) return "";
+    return n > 0 ? ` (+${fmtPrice(n)})` : ` (−${fmtPrice(Math.abs(n))})`;
+  }
+
+  document.getElementById("food-content").innerHTML = `
+    <div class="breadcrumb" style="margin-top:24px;">
+      <a href="index.html">Home</a><span>/</span>
+      <a href="restaurants.html">Restaurants</a><span>/</span>
+      <a href="restaurant-details.html?id=${restaurant.id}">${restaurant.name}</a><span>/</span>
+      ${food.name}
+    </div>
+
+    <div class="fd-hero">
+      <!-- Gallery -->
+      <div class="fd-gallery">
+        <div class="fd-main-img" id="main-img" style="background:${gallery[0].gradient};">
+          <span class="fav ${Store.isFavorite(food.id) ? "active" : ""}" data-fav-id="${food.id}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="${Store.isFavorite(food.id) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6z"/></svg>
+          </span>
+          <span id="main-emoji">${gallery[0].emoji}</span>
+          <span class="zoom-hint">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/></svg>
+            Click to zoom
+          </span>
+        </div>
+        <div class="fd-thumbs" id="fd-thumbs">
+          ${gallery.map((g, i) => `
+            <div class="fd-thumb ${i === 0 ? "active" : ""}" data-idx="${i}" style="background:${g.gradient};">${g.emoji}</div>
+          `).join("")}
+        </div>
       </div>
 
-      <div>
-        <div class="tag-row">
+      <!-- Info -->
+      <div class="fd-info">
+        <div class="fd-badges">
           ${food.popular ? '<span class="badge badge-secondary">Popular</span>' : ""}
-          <span class="badge ${food.veg ? "badge-success" : "badge-primary"}">${food.veg ? "Vegetarian" : "Non-vegetarian"}</span>
-        </div>
-        <h1 style="margin-top:10px;">${food.name}</h1>
-        <p class="muted">from <a href="restaurant-details.html?id=${restaurant.id}" style="text-decoration:underline;">${restaurant.name}</a> · <span class="stars">${starString(food.rating)}</span> ${food.rating}</p>
-        <p>${food.desc}</p>
-        <h2 style="color:var(--primary); font-size:28px;" id="live-price">${fmtPrice(food.price)}</h2>
-
-        <div class="field">
-          <label>Ingredients</label>
-          <div class="tag-row">${food.ingredients.map(i => `<span class="badge badge-dark">${i}</span>`).join("")}</div>
+          <span class="badge ${food.veg ? "badge-success" : "badge-primary"}">${food.veg ? "🟢 Vegetarian" : "🔴 Non-Veg"}</span>
+          <span class="badge badge-dark">${food.category}</span>
+          ${food.rating >= 4.7 ? '<span class="badge badge-secondary">Chef\'s Choice</span>' : ""}
+          <span class="badge badge-success">Available now</span>
         </div>
 
-        <div class="field">
-          <label>Nutrition (approx.)</label>
-          <span class="muted small">${food.calories} kcal per serving</span>
+        <h1>${food.name}</h1>
+        <p class="muted" style="margin:0 0 4px;">from <a href="restaurant-details.html?id=${restaurant.id}" class="fd-rest-link">${restaurant.name}</a></p>
+
+        <div class="fd-rating-row">
+          <span class="stars">${starString(food.rating)}</span>
+          <b style="font-size:15px;">${food.rating}</b>
+          <span class="review-count">${reviews.length} review${reviews.length !== 1 ? "s" : ""}</span>
         </div>
 
-        <div class="field">
-          <label>Customize your order</label>
-          <div id="extras-list"></div>
+        <p class="fd-desc">${food.desc} Crafted with care at ${restaurant.name}, this dish is a customer favourite. Order now and enjoy it delivered hot to your door in about ${restaurant.deliveryTime} minutes.</p>
+
+        <div class="fd-meta-grid">
+          <div class="fd-meta-item"><span class="ic">🔥</span><div><div class="lbl">Calories</div><div class="val">${food.calories} kcal</div></div></div>
+          <div class="fd-meta-item"><span class="ic">⏱️</span><div><div class="lbl">Prep time</div><div class="val">${Math.round(restaurant.deliveryTime * 0.7)} min</div></div></div>
+          <div class="fd-meta-item"><span class="ic">🚴</span><div><div class="lbl">Delivery</div><div class="val">${restaurant.deliveryTime} min</div></div></div>
+          <div class="fd-meta-item"><span class="ic">📍</span><div><div class="lbl">From</div><div class="val" style="font-size:13px;">${restaurant.address}</div></div></div>
         </div>
 
+        <div class="fd-price-row">
+          <span class="price-now" id="base-price">${fmtPrice(food.price)}</span>
+          <span class="price-unit">per serving</span>
+        </div>
+
+        <!-- Customization -->
+        <div class="fd-customize">
+          <div class="opt-group">
+            <label>Choose Size</label>
+            <div class="fd-opt-row" data-group="size">
+              ${sizeOptions.map(o => `<div class="fd-opt ${o.default ? "selected" : ""}" data-id="${o.id}" data-price="${o.price}">${o.label}<span class="opt-price">${o.price === 0 ? "" : fmtSigned(o.price)}</span></div>`).join("")}
+            </div>
+          </div>
+          <div class="opt-group">
+            <label>Spice Level</label>
+            <div class="fd-opt-row" data-group="spice">
+              ${spiceOptions.map(o => `<div class="fd-opt ${o.default ? "selected" : ""}" data-id="${o.id}" data-price="${o.price}">${o.label}</div>`).join("")}
+            </div>
+          </div>
+          <div class="opt-group">
+            <label>Extra Toppings</label>
+            <div class="fd-opt-row" data-group="toppings">
+              ${toppings.map(o => `<div class="fd-opt" data-id="${o.id}" data-price="${o.price}">${o.label}<span class="opt-price">+${fmtPrice(o.price)}</span></div>`).join("")}
+            </div>
+          </div>
+          <div class="opt-group">
+            <label>Add a Drink</label>
+            <div class="fd-opt-row" data-group="drink">
+              ${drinks.map(o => `<div class="fd-opt ${o.default ? "selected" : ""}" data-id="${o.id}" data-price="${o.price}">${o.label}${o.price ? `<span class="opt-price">+${fmtPrice(o.price)}</span>` : ""}</div>`).join("")}
+            </div>
+          </div>
+          <div class="opt-group">
+            <label>Dessert Add-on</label>
+            <div class="fd-opt-row" data-group="dessert">
+              ${desserts.map(o => `<div class="fd-opt ${o.default ? "selected" : ""}" data-id="${o.id}" data-price="${o.price}">${o.label}${o.price ? `<span class="opt-price">+${fmtPrice(o.price)}</span>` : ""}</div>`).join("")}
+            </div>
+          </div>
+        </div>
+
+        <!-- Quantity -->
         <div class="field">
           <label>Quantity</label>
           <div class="qty-selector">
@@ -84,47 +198,329 @@
           </div>
         </div>
 
-        <button class="btn btn-primary btn-block" id="add-to-cart-btn" style="margin-top:8px;">Add to cart — <span id="total-price">${fmtPrice(food.price)}</span></button>
+        <!-- Actions -->
+        <div class="fd-actions" style="margin-top:20px;">
+          <button class="btn btn-primary" id="add-to-cart-btn">Add to cart — <span id="total-price">${fmtPrice(food.price)}</span></button>
+          <button class="fd-icon-btn ${Store.isFavorite(food.id) ? "active" : ""}" id="fav-btn" aria-label="Favorite">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="${Store.isFavorite(food.id) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6z"/></svg>
+          </button>
+          <button class="fd-icon-btn" id="share-btn" aria-label="Share">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+          </button>
+        </div>
       </div>
     </div>
 
+    <!-- Ingredients -->
     <section class="section">
-      <div class="section-head"><div><span class="eyebrow">From customers</span><h2>Reviews</h2></div></div>
-      ${reviews.length ? `<div class="grid grid-2">${reviews.map(rv => `
-        <div class="card" style="padding:20px;">
-          <div class="flex justify-between items-center"><b>${rv.user}</b><span class="stars">${starString(rv.rating)}</span></div>
-          <p style="margin-top:10px;">${rv.text}</p>
-          <span class="small muted">👍 ${rv.helpful} found this helpful</span>
-        </div>`).join("")}</div>` : `<p class="muted">No reviews yet for this dish — be the first to order and rate it.</p>`}
+      <div class="section-head"><div><span class="eyebrow">What's inside</span><h2>Ingredients</h2></div></div>
+      <div class="fd-ingredients">
+        ${food.ingredients.map(i => `<span class="fd-ingredient-chip"><span class="dot"></span>${i}</span>`).join("")}
+      </div>
     </section>
 
+    <!-- Nutrition -->
     <section class="section" style="padding-top:0;">
-      <div class="section-head"><div><span class="eyebrow">You might also like</span><h2>More from ${restaurant.name}</h2></div></div>
-      <div class="grid grid-4">${related.map(foodCardHTML).join("")}</div>
+      <div class="section-head"><div><span class="eyebrow">Know what you eat</span><h2>Nutrition Information</h2></div></div>
+      <div class="nutrition-grid">
+        ${nutrition.map(n => `
+          <div class="nutrition-card">
+            <div class="n-val">${n.value}</div>
+            <div class="n-label">${n.label}</div>
+            <div class="n-unit">${n.unit}</div>
+          </div>
+        `).join("")}
+      </div>
+      <p class="muted small" style="margin-top:14px;">Values are approximate and based on a single serving. Actual nutrition may vary.</p>
     </section>
+
+    <!-- Reviews -->
+    <section class="section" style="padding-top:0;">
+      <div class="section-head"><div><span class="eyebrow">From customers</span><h2>Reviews</h2></div></div>
+      ${reviews.length ? `
+        <div class="fd-review-summary">
+          <div class="fd-review-score">
+            <div class="big-num">${(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)}</div>
+            <span class="stars">${starString(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length)}</span>
+            <div class="count">${reviews.length} review${reviews.length !== 1 ? "s" : ""}</div>
+          </div>
+          <div class="fd-review-filter">
+            <div class="fd-opt selected" data-sort="recent">Most Recent</div>
+            <div class="fd-opt" data-sort="highest">Highest Rated</div>
+            <div class="fd-opt" data-sort="lowest">Lowest Rated</div>
+          </div>
+        </div>
+        <div class="grid grid-2" id="reviews-grid"></div>
+      ` : `<p class="muted">No reviews yet for this dish — be the first to order and rate it.</p>`}
+    </section>
+
+    <!-- Frequently Bought Together -->
+    <section class="section" style="padding-top:0;">
+      <div class="section-head">
+        <div><span class="eyebrow">Complete your meal</span><h2>Frequently Bought Together</h2></div>
+        <button class="fbt-add-all" id="fbt-add-all">Add all (${fmtPrice(fbt.reduce((s, f) => s + f.price, 0) + food.price)})</button>
+      </div>
+      <div class="grid grid-4" id="fbt-grid">
+        <div class="food-card reveal">
+          <div class="thumb" style="background:${restaurant.gradient};">${food.emoji}</div>
+          <div class="info">
+            <h5>${food.name} <span class="badge badge-secondary">This item</span></h5>
+            <span class="rest">${restaurant.name}</span>
+            <div class="bottom"><span class="price">${fmtPrice(food.price)}</span></div>
+          </div>
+        </div>
+        ${fbt.map(f => {
+          const r = RESTAURANTS.find(rr => rr.id === f.restaurantId);
+          return `
+          <div class="food-card reveal">
+            <a href="food-details.html?id=${f.id}" style="display:block;">
+              <div class="thumb" style="background:${r.gradient};">${f.emoji}</div>
+            </a>
+            <div class="info">
+              <a href="food-details.html?id=${f.id}" style="display:block;"><h5>${f.name}</h5></a>
+              <span class="rest">${r.name}</span>
+              <div class="bottom"><span class="price">${fmtPrice(f.price)}</span><button class="add-btn" data-add-food="${f.id}">+</button></div>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>
+    </section>
+
+    <!-- Similar Dishes -->
+    ${similarDishes.length ? `
+    <section class="section" style="padding-top:0;">
+      <div class="section-head"><div><span class="eyebrow">You might also like</span><h2>Similar Dishes</h2></div></div>
+      <div class="grid grid-4">${similarDishes.map(foodCardHTML).join("")}</div>
+    </section>` : ""}
   `;
 
+  /* ---------------- Gallery + Lightbox ---------------- */
+  let currentImg = 0;
+  const mainImg = document.getElementById("main-img");
+  const mainEmoji = document.getElementById("main-emoji");
+  const thumbs = document.querySelectorAll(".fd-thumb");
+
+  thumbs.forEach(t => t.addEventListener("click", () => {
+    const idx = +t.dataset.idx;
+    currentImg = idx;
+    mainEmoji.textContent = gallery[idx].emoji;
+    mainImg.style.background = gallery[idx].gradient;
+    thumbs.forEach(th => th.classList.toggle("active", th === t));
+  }));
+
+  // Lightbox
+  const lightbox = document.createElement("div");
+  lightbox.className = "lightbox";
+  lightbox.innerHTML = `
+    <button class="lb-close">✕</button>
+    <button class="lb-arrow prev">‹</button>
+    <div class="lb-content" style="background:${gallery[0].gradient};">${gallery[0].emoji}</div>
+    <button class="lb-arrow next">›</button>
+  `;
+  document.body.appendChild(lightbox);
+
+  function openLightbox(idx) {
+    currentImg = idx;
+    const lbContent = lightbox.querySelector(".lb-content");
+    lbContent.style.background = gallery[idx].gradient;
+    lbContent.textContent = gallery[idx].emoji;
+    lightbox.classList.add("open");
+  }
+  function closeLightbox() { lightbox.classList.remove("open"); }
+  function lbNav(dir) {
+    currentImg = (currentImg + dir + gallery.length) % gallery.length;
+    const lbContent = lightbox.querySelector(".lb-content");
+    lbContent.style.background = gallery[currentImg].gradient;
+    lbContent.textContent = gallery[currentImg].emoji;
+  }
+
+  mainImg.addEventListener("click", () => openLightbox(currentImg));
+  lightbox.querySelector(".lb-close").addEventListener("click", closeLightbox);
+  lightbox.querySelector(".lb-arrow.prev").addEventListener("click", e => { e.stopPropagation(); lbNav(-1); });
+  lightbox.querySelector(".lb-arrow.next").addEventListener("click", e => { e.stopPropagation(); lbNav(1); });
+  lightbox.addEventListener("click", e => { if (e.target === lightbox) closeLightbox(); });
+  document.addEventListener("keydown", e => {
+    if (!lightbox.classList.contains("open")) return;
+    if (e.key === "Escape") closeLightbox();
+    if (e.key === "ArrowLeft") lbNav(-1);
+    if (e.key === "ArrowRight") lbNav(1);
+  });
+
+  /* ---------------- Customization selection ---------------- */
+  document.querySelectorAll(".fd-opt-row").forEach(row => {
+    const group = row.dataset.group;
+    const isMulti = group === "toppings";
+    row.querySelectorAll(".fd-opt").forEach(opt => {
+      opt.addEventListener("click", () => {
+        if (isMulti) {
+          opt.classList.toggle("selected");
+        } else {
+          row.querySelectorAll(".fd-opt").forEach(o => o.classList.remove("selected"));
+          opt.classList.add("selected");
+        }
+        updateTotal();
+      });
+    });
+  });
+
+  /* ---------------- Quantity ---------------- */
   let qty = 1;
-  let selectedExtras = [];
-  document.getElementById("extras-list").innerHTML = extras.map(ex => `
-    <label class="checkbox-row"><input type="checkbox" class="extra-cb" value="${ex.id}" data-price="${ex.price}">${ex.label} ${ex.price ? `(+${fmtPrice(ex.price)})` : "(free)"}</label>
-  `).join("");
+  const qtyVal = document.getElementById("qty-val");
+
+  document.getElementById("qty-inc").addEventListener("click", () => {
+    qty++;
+    qtyVal.textContent = qty;
+    qtyVal.classList.add("bump");
+    setTimeout(() => qtyVal.classList.remove("bump"), 200);
+    updateTotal();
+  });
+  document.getElementById("qty-dec").addEventListener("click", () => {
+    if (qty > 1) {
+      qty--;
+      qtyVal.textContent = qty;
+      qtyVal.classList.add("bump");
+      setTimeout(() => qtyVal.classList.remove("bump"), 200);
+      updateTotal();
+    }
+  });
+
+  /* ---------------- Dynamic total price ---------------- */
+  function getCustomizationTotal() {
+    let total = 0;
+    document.querySelectorAll(".fd-opt.selected").forEach(o => {
+      total += +o.dataset.price;
+    });
+    return total;
+  }
 
   function updateTotal() {
-    const extrasTotal = [...document.querySelectorAll(".extra-cb:checked")].reduce((s,c) => s + (+c.dataset.price), 0);
-    const total = (food.price + extrasTotal) * qty;
+    const customTotal = getCustomizationTotal();
+    const unitPrice = food.price + customTotal;
+    const total = unitPrice * qty;
     document.getElementById("total-price").textContent = fmtPrice(total);
-    document.getElementById("live-price").textContent = fmtPrice(food.price + extrasTotal);
+    document.getElementById("base-price").textContent = fmtPrice(unitPrice);
+    const sbTotal = document.getElementById("sb-price");
+    if (sbTotal) sbTotal.textContent = fmtPrice(total);
   }
-  document.querySelectorAll(".extra-cb").forEach(cb => cb.addEventListener("change", updateTotal));
 
-  document.getElementById("qty-inc").addEventListener("click", () => { qty++; document.getElementById("qty-val").textContent = qty; updateTotal(); });
-  document.getElementById("qty-dec").addEventListener("click", () => { if (qty > 1) qty--; document.getElementById("qty-val").textContent = qty; updateTotal(); });
+  /* ---------------- Favorite button ---------------- */
+  const favBtn = document.getElementById("fav-btn");
+  favBtn.addEventListener("click", () => {
+    const active = Store.toggleFavorite(food.id);
+    favBtn.classList.toggle("active", active);
+    const svg = favBtn.querySelector("svg");
+    svg.setAttribute("fill", active ? "currentColor" : "none");
+    toast(active ? "Added to favorites" : "Removed from favorites");
+    // sync gallery fav
+    const galleryFav = mainImg.querySelector(".fav");
+    galleryFav.classList.toggle("active", active);
+    galleryFav.querySelector("svg").setAttribute("fill", active ? "currentColor" : "none");
+  });
 
+  /* ---------------- Share button ---------------- */
+  document.getElementById("share-btn").addEventListener("click", () => {
+    const url = location.href;
+    if (navigator.share) {
+      navigator.share({ title: food.name, text: food.desc, url }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(() => toast("Link copied to clipboard", "success"));
+    } else {
+      toast("Share: " + url);
+    }
+  });
+
+  /* ---------------- Add to cart ---------------- */
   document.getElementById("add-to-cart-btn").addEventListener("click", () => {
     addToCartFlow(food.id, qty);
   });
 
+  /* ---------------- Frequently Bought Together: Add All ---------------- */
+  document.getElementById("fbt-add-all").addEventListener("click", () => {
+    addToCartFlow(food.id, qty);
+    fbtIds.forEach(id => Store.addToCart(id, 1));
+    syncCartBadge();
+    renderCartDrawerContent();
+    toast("Added ${fbt.length + 1} items to cart", "success");
+  });
+
+  /* ---------------- Reviews rendering + sorting ---------------- */
+  const reviewsGrid = document.getElementById("reviews-grid");
+  let reviewSort = "recent";
+
+  function renderReviews() {
+    let sorted = [...reviews];
+    if (reviewSort === "highest") sorted.sort((a, b) => b.rating - a.rating);
+    else if (reviewSort === "lowest") sorted.sort((a, b) => a.rating - b.rating);
+    else sorted.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    reviewsGrid.innerHTML = sorted.map((rv, i) => `
+      <div class="fd-review-card reveal">
+        <div class="fd-review-head">
+          <div class="fd-review-avatar" style="background:${restaurant.gradient};">${avatarEmojis[i % avatarEmojis.length]}</div>
+          <div>
+            <div class="name">${rv.user}</div>
+            <div class="date">${new Date(rv.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>
+          </div>
+          <span class="stars">${starString(rv.rating)}</span>
+        </div>
+        <p class="text">${rv.text}</p>
+        <button class="fd-helpful-btn" data-helpful="${rv.id}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+          Helpful · <span class="count">${rv.helpful}</span>
+        </button>
+      </div>
+    `).join("");
+
+    // helpful buttons
+    reviewsGrid.querySelectorAll(".fd-helpful-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.classList.contains("active")) return;
+        btn.classList.add("active");
+        const countEl = btn.querySelector(".count");
+        countEl.textContent = +countEl.textContent + 1;
+      });
+    });
+
+    // re-observe reveal
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+      }, { threshold: 0.12 });
+      reviewsGrid.querySelectorAll(".reveal").forEach(el => io.observe(el));
+    } else {
+      reviewsGrid.querySelectorAll(".reveal").forEach(el => el.classList.add("in"));
+    }
+  }
+
+  if (reviewsGrid) {
+    renderReviews();
+    document.querySelectorAll(".fd-review-filter .fd-opt").forEach(opt => {
+      opt.addEventListener("click", () => {
+        document.querySelectorAll(".fd-review-filter .fd-opt").forEach(o => o.classList.remove("selected"));
+        opt.classList.add("selected");
+        reviewSort = opt.dataset.sort;
+        renderReviews();
+      });
+    });
+  }
+
+  /* ---------------- Sticky mobile order bar ---------------- */
+  const stickyBar = document.createElement("div");
+  stickyBar.className = "fd-sticky-bar";
+  stickyBar.innerHTML = `
+    <div><div class="sb-label">Total</div><div class="sb-price" id="sb-price">${fmtPrice(food.price)}</div></div>
+    <button class="btn btn-primary" id="sb-add-btn">Add to cart</button>
+  `;
+  document.body.appendChild(stickyBar);
+  stickyBar.querySelector("#sb-add-btn").addEventListener("click", () => addToCartFlow(food.id, qty));
+
+  // show sticky bar after scrolling past hero
+  window.addEventListener("scroll", () => {
+    const heroBottom = mainImg.getBoundingClientRect().bottom;
+    stickyBar.classList.toggle("show", heroBottom < 0 && window.innerWidth <= 760);
+  });
+
+  /* ---------------- Init shared behaviors ---------------- */
   initFavoriteButtons();
   initAddToCartButtons();
 </script>
