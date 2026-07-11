@@ -430,13 +430,27 @@
   });
 
   /* ---------------- Add to cart ---------------- */
+  function getSelectedCustomizations() {
+    const c = {};
+    document.querySelectorAll(".fd-opt-row").forEach(row => {
+      const group = row.dataset.group;
+      const selected = [...row.querySelectorAll(".fd-opt.selected")].map(o => ({
+        id: o.dataset.id,
+        label: o.textContent.trim().replace(/\s*[+−−]\s*Rs\.\s*\d+/g, "").trim(),
+        price: +o.dataset.price
+      }));
+      if (selected.length) c[group] = selected;
+    });
+    return Object.keys(c).length ? c : null;
+  }
+
   document.getElementById("add-to-cart-btn").addEventListener("click", () => {
-    addToCartFlow(food.id, qty);
+    addToCartFlow(food.id, qty, getSelectedCustomizations());
   });
 
   /* ---------------- Frequently Bought Together: Add All ---------------- */
   document.getElementById("fbt-add-all").addEventListener("click", () => {
-    addToCartFlow(food.id, qty);
+    addToCartFlow(food.id, qty, getSelectedCustomizations());
     fbtIds.forEach(id => Store.addToCart(id, 1));
     syncCartBadge();
     renderCartDrawerContent();
@@ -512,7 +526,7 @@
     <button class="btn btn-primary" id="sb-add-btn">Add to cart</button>
   `;
   document.body.appendChild(stickyBar);
-  stickyBar.querySelector("#sb-add-btn").addEventListener("click", () => addToCartFlow(food.id, qty));
+  stickyBar.querySelector("#sb-add-btn").addEventListener("click", () => addToCartFlow(food.id, qty, getSelectedCustomizations()));
 
   // show sticky bar after scrolling past hero
   window.addEventListener("scroll", () => {

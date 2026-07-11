@@ -236,6 +236,9 @@ const COUPONS = [
   { code: "FIESTA20", label: "20% off up to Rs. 200", type: "percent", value: 20, maxDiscount: 200, minOrder: 500 },
   { code: "MOMOLOVE", label: "Rs. 100 off orders above Rs. 600", type: "flat", value: 100, minOrder: 600 },
   { code: "FREESHIP", label: "Free delivery on any order", type: "shipping", value: 0, minOrder: 0 },
+  { code: "WELCOME10", label: "10% off your order", type: "percent", value: 10, minOrder: 0 },
+  { code: "SAVE20", label: "Rs. 20 off any order", type: "flat", value: 20, minOrder: 0 },
+  { code: "FREEDELIVERY", label: "Free delivery on your order", type: "shipping", value: 0, minOrder: 0 },
 ];
 
 const TESTIMONIALS = [

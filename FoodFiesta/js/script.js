@@ -20,30 +20,48 @@ const Store = {
   getCart() { return this.get("ff_cart", []); },
   setCart(cart) { this.set("ff_cart", cart); syncCartBadge(); },
 
+  _genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); },
+
+  addLine(line) {
+    const cart = this.getCart();
+    line.id = this._genId();
+    cart.push(line);
+    this.setCart(cart);
+    return line.id;
+  },
   addToCart(foodId, qty = 1) {
     const cart = this.getCart();
-    const line = cart.find((l) => l.foodId === foodId);
+    const line = cart.find((l) => l.foodId === foodId && !l.customizations);
     if (line) line.qty += qty;
     else cart.push({ foodId, qty });
     this.setCart(cart);
   },
-  removeFromCart(foodId) {
-    this.setCart(this.getCart().filter((l) => l.foodId !== foodId));
+  removeFromCart(lineId) {
+    this.setCart(this.getCart().filter((l) => (l.id || l.foodId) !== lineId));
   },
-  updateQty(foodId, qty) {
+  updateQty(lineId, qty) {
     let cart = this.getCart();
-    if (qty <= 0) { cart = cart.filter((l) => l.foodId !== foodId); }
-    else { const line = cart.find((l) => l.foodId === foodId); if (line) line.qty = qty; }
+    if (qty <= 0) { cart = cart.filter((l) => (l.id || l.foodId) !== lineId); }
+    else { const line = cart.find((l) => (l.id || l.foodId) === lineId); if (line) line.qty = qty; }
     this.setCart(cart);
   },
   clearCart() { this.setCart([]); },
   cartCount() { return this.getCart().reduce((s, l) => s + l.qty, 0); },
-  cartSubtotal() {
-    return this.getCart().reduce((s, l) => {
-      const f = FOODS.find((x) => x.id === l.foodId);
-      return f ? s + f.price * l.qty : s;
-    }, 0);
+
+  lineSubtotal(line) {
+    const f = FOODS.find((x) => x.id === line.foodId);
+    if (!f) return 0;
+    const customTotal = line.customizations
+      ? Object.values(line.customizations).flat().reduce((s, o) => s + (o.price || 0), 0)
+      : 0;
+    return (f.price + customTotal) * line.qty;
   },
+  cartSubtotal() {
+    return this.getCart().reduce((s, l) => s + this.lineSubtotal(l), 0);
+  },
+
+  getDeliveryOption() { return this.get("ff_delivery", "standard"); },
+  setDeliveryOption(opt) { this.set("ff_delivery", opt); },
 
   getFavorites() { return this.get("ff_favorites", []); },
   isFavorite(id) { return this.getFavorites().includes(id); },
@@ -96,7 +114,33 @@ function toast(message, type = "default") {
 /* ---------------- Cart badge + drawer ---------------- */
 function syncCartBadge() {
   const el = document.getElementById("cart-count");
-  if (el) el.textContent = Store.cartCount();
+  if (el) {
+    const count = Store.cartCount();
+    el.textContent = count;
+    el.classList.remove("bump");
+    void el.offsetWidth;
+    if (count > 0) el.classList.add("bump");
+  }
+}
+
+function formatCustomizations(c) {
+  const parts = [];
+  if (c.size && c.size.length) parts.push(c.size.map(o => o.label).join(", "));
+  if (c.spice && c.spice.length) parts.push(c.spice.map(o => o.label).join(", "));
+  if (c.toppings && c.toppings.length) parts.push(c.toppings.map(o => o.label).join(", "));
+  if (c.drink && c.drink.length) parts.push(c.drink.map(o => o.label).join(", "));
+  if (c.dessert && c.dessert.length) parts.push(c.dessert.map(o => o.label).join(", "));
+  return parts.join(" · ");
+}
+
+function computeDeliveryFee(subtotal) {
+  if (subtotal <= 0) return 0;
+  const opt = Store.getDeliveryOption();
+  const coupon = Store.getAppliedCoupon();
+  if (coupon && coupon.type === "shipping" && subtotal >= coupon.minOrder) return 0;
+  if (opt === "pickup") return 0;
+  if (opt === "express") return 100;
+  return subtotal > 800 ? 0 : 60;
 }
 
 function renderCartDrawerContent() {
@@ -115,14 +159,17 @@ function renderCartDrawerContent() {
     const f = FOODS.find((x) => x.id === line.foodId);
     if (!f) return "";
     const r = RESTAURANTS.find((rr) => rr.id === f.restaurantId);
+    const lineId = line.id || line.foodId;
+    const customStr = line.customizations ? formatCustomizations(line.customizations) : "";
     return `
-    <div class="cart-line" data-food="${f.id}">
+    <div class="cart-line" data-line="${lineId}">
       <div class="thumb" style="background:${r.gradient}">${f.emoji}</div>
       <div style="flex:1;">
         <div class="flex justify-between items-center">
           <b style="font-size:14px;">${f.name}</b>
-          <b style="font-size:14px;">${fmtPrice(f.price * line.qty)}</b>
+          <b style="font-size:14px;">${fmtPrice(Store.lineSubtotal(line))}</b>
         </div>
+        ${customStr ? `<div class="small muted" style="margin-top:2px;">${customStr}</div>` : ""}
         <div class="qty-ctrl" style="margin-top:8px;">
           <button data-action="dec">−</button>
           <span>${line.qty}</span>
@@ -134,12 +181,19 @@ function renderCartDrawerContent() {
   }).join("");
 
   const subtotal = Store.cartSubtotal();
-  const delivery = subtotal > 0 ? (subtotal > 800 ? 0 : 60) : 0;
+  const coupon = Store.getAppliedCoupon();
+  let discount = 0;
+  if (coupon && subtotal >= coupon.minOrder) {
+    if (coupon.type === "flat") discount = coupon.value;
+    if (coupon.type === "percent") discount = Math.min(subtotal * coupon.value / 100, coupon.maxDiscount || Infinity);
+  }
+  const delivery = computeDeliveryFee(subtotal);
   const tax = Math.round(subtotal * 0.05);
-  const total = subtotal + delivery + tax;
+  const total = Math.max(subtotal - discount, 0) + delivery + tax;
 
   foot.innerHTML = `
     <div class="row-between"><span>Subtotal</span><b>${fmtPrice(subtotal)}</b></div>
+    ${discount > 0 ? `<div class="row-between" style="color:var(--success);"><span>Discount</span><b>-${fmtPrice(discount)}</b></div>` : ""}
     <div class="row-between"><span>Delivery</span><b>${delivery === 0 ? "Free" : fmtPrice(delivery)}</b></div>
     <div class="row-between"><span>Tax (5%)</span><b>${fmtPrice(tax)}</b></div>
     <div class="row-between" style="font-size:16px; margin-top:10px;"><span>Total</span><b style="color:var(--primary);">${fmtPrice(total)}</b></div>
@@ -147,21 +201,21 @@ function renderCartDrawerContent() {
   `;
 
   body.querySelectorAll(".cart-line").forEach((lineEl) => {
-    const foodId = lineEl.dataset.food;
+    const lineId = lineEl.dataset.line;
     lineEl.querySelector('[data-action="inc"]').addEventListener("click", () => {
-      const line = Store.getCart().find((l) => l.foodId === foodId);
-      Store.updateQty(foodId, line.qty + 1);
+      const line = Store.getCart().find((l) => (l.id || l.foodId) === lineId);
+      Store.updateQty(lineId, line.qty + 1);
       renderCartDrawerContent();
       if (typeof onCartChanged === "function") onCartChanged();
     });
     lineEl.querySelector('[data-action="dec"]').addEventListener("click", () => {
-      const line = Store.getCart().find((l) => l.foodId === foodId);
-      Store.updateQty(foodId, line.qty - 1);
+      const line = Store.getCart().find((l) => (l.id || l.foodId) === lineId);
+      Store.updateQty(lineId, line.qty - 1);
       renderCartDrawerContent();
       if (typeof onCartChanged === "function") onCartChanged();
     });
     lineEl.querySelector('[data-action="remove"]').addEventListener("click", () => {
-      Store.removeFromCart(foodId);
+      Store.removeFromCart(lineId);
       toast("Removed from cart");
       renderCartDrawerContent();
       if (typeof onCartChanged === "function") onCartChanged();
@@ -169,8 +223,12 @@ function renderCartDrawerContent() {
   });
 }
 
-function addToCartFlow(foodId, qty = 1) {
-  Store.addToCart(foodId, qty);
+function addToCartFlow(foodId, qty = 1, customizations = null) {
+  if (customizations) {
+    Store.addLine({ foodId, qty, customizations });
+  } else {
+    Store.addToCart(foodId, qty);
+  }
   syncCartBadge();
   renderCartDrawerContent();
   const food = FOODS.find((f) => f.id === foodId);
